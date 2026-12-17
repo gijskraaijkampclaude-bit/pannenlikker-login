@@ -41,7 +41,7 @@ g.addEventListener('click',async()=>{g.disabled=true;
     terug.href=url;terug.hidden=false;g.hidden=true;t.textContent='Gelukt! Tik op de knop om terug te gaan naar de app.';
     location.href=url;
   }catch(e){g.disabled=false;
-    t.textContent=e&&e.code==='auth/popup-closed-by-user'?'Je hebt het venster gesloten. Probeer het opnieuw.':e&&e.code==='auth/popup-blocked'?'Je browser blokkeerde het venster. Sta pop-ups toe en probeer het opnieuw.':'Inloggen lukte niet. Probeer het opnieuw.'}
+    t.textContent=e&&e.code==='auth/popup-closed-by-user'?'Je hebt het venster gesloten. Probeer het opnieuw.':e&&e.code==='auth/popup-blocked'?'Je browser blokkeerde het venster. Sta pop-ups toe en probeer het opnieuw.':e&&e.code==='auth/unauthorized-domain'?'Deze pagina staat nog niet bij Authorized domains in Firebase. (auth/unauthorized-domain)':e&&e.code==='auth/operation-not-allowed'?'Inloggen met Google staat nog uit in Firebase. (auth/operation-not-allowed)':'Inloggen lukte niet. Probeer het opnieuw. ('+((e&&e.code)||(e&&e.message)||'onbekend')+')'}
 });
 </script>
 </body>
