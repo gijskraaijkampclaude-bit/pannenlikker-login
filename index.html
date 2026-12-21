@@ -30,13 +30,15 @@ import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 const auth=getAuth(initializeApp({apiKey:'AIzaSyAmZcfN2rUhM45nLJWAlLkBA33F8i1ravI',authDomain:'pannenlikker-291ea.firebaseapp.com',projectId:'pannenlikker-291ea'}));
 auth.languageCode='nl';
+// alleen onze eigen twee apps, nooit een naam uit de link zelf
+const pkg=new URLSearchParams(location.search).get('app')==='nieuw'?'nl.pannenlikker.nieuw':'nl.pannenlikker.app';
 const g=document.getElementById('g'),t=document.getElementById('t'),terug=document.getElementById('terug');
 g.addEventListener('click',async()=>{g.disabled=true;
   try{
     const prov=new GoogleAuthProvider();prov.setCustomParameters({prompt:'select_account'});
     const u=(await signInWithPopup(auth,prov)).user;
     // alleen het verversingstoken gaat terug; de app vraagt Firebase zelf wie dit is. package= zorgt dat alleen Pannenlikker het krijgt
-    const url='intent://login#Intent;scheme=pannenlikker;package=nl.pannenlikker.app;S.d='+encodeURIComponent('rt='+encodeURIComponent(u.refreshToken))+';end';
+    const url='intent://login#Intent;scheme=pannenlikker;package='+pkg+';S.d='+encodeURIComponent('rt='+encodeURIComponent(u.refreshToken))+';end';
     await signOut(auth); // niets op deze pagina in de browser laten staan
     terug.href=url;terug.hidden=false;g.hidden=true;t.textContent='Gelukt! Tik op de knop om terug te gaan naar de app.';
     location.href=url;

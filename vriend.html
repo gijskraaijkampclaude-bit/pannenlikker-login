@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Kook je mee in Pannenlikker?</title>
+<meta property="og:title" content="Kook je mee in Pannenlikker?">
+<meta property="og:description" content="Leer koken, stap voor stap, samen met je vrienden.">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#ffc9dc;font:600 18px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#2a0b1d;padding:24px}
+main{width:100%;max-width:380px}
+h1{font:800 40px/1.05 Georgia,serif;margin:0 0 12px}p{margin:0 0 20px}
+#c{background:#ffe27a;border-radius:18px;padding:20px;text-align:center;font:800 34px/1 Georgia,serif;margin-bottom:16px}
+a{display:flex;align-items:center;justify-content:center;min-height:58px;border-radius:14px;background:#2a0b1d;color:#fff;font-weight:750;text-decoration:none}
+small{display:block;margin-top:18px;font-size:15px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Kook je mee?</h1>
+  <p id="t">Je vriend leert koken met Pannenlikker en wil het samen met je doen.</p>
+  <div id="c" hidden></div>
+  <a id="o" hidden>Open in de app</a>
+  <small id="u" hidden>Heb je de app nog niet? Vraag je vriend waar je hem krijgt. Vul daarna deze code in bij Samen koken.</small>
+</main>
+<script>
+const c=new URLSearchParams(location.search).get('c')||'',g=i=>document.getElementById(i);
+if(/^[A-Z2-9]{8}$/.test(c)){
+  g('c').textContent=c.slice(0,4)+'-'+c.slice(4);
+  g('o').href='intent://vriend?c='+c+'#Intent;scheme=pannenlikker;package=nl.pannenlikker.nieuw;end';
+  for(const i of ['c','o','u'])g(i).hidden=false;
+}else g('t').textContent='Deze link klopt niet helemaal. Vraag je vriend om een nieuwe.';
+</script>
+</body>
+</html>
