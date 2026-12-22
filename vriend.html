@@ -30,7 +30,7 @@ small{display:block;margin-top:18px;font-size:15px}
 const c=new URLSearchParams(location.search).get('c')||'',g=i=>document.getElementById(i);
 if(/^[A-Z2-9]{8}$/.test(c)){
   g('c').textContent=c.slice(0,4)+'-'+c.slice(4);
-  g('o').href='intent://vriend?c='+c+'#Intent;scheme=pannenlikker;package=nl.pannenlikker.nieuw;end';
+  g('o').href='intent://vriend?c='+c+'#Intent;scheme=pannenlikker;package=nl.pannenlikker.app;end';
   for(const i of ['c','o','u'])g(i).hidden=false;
 }else g('t').textContent='Deze link klopt niet helemaal. Vraag je vriend om een nieuwe.';
 </script>
