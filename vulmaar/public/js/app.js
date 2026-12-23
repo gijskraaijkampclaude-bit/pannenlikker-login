@@ -1,45 +1,57 @@
-import { h, rauw, $, $$, api, zet, meld, euro, formulier, DEMO, meer } from './hulp.js';
-import { doosBeeld, kaartje, munten, muntrij, productInfo, stapper } from './winkel.js';
-import { teken } from './tekening.js';
-import { maakMand, toonDoos } from './doos.js';
-import { toonDialoog, sluitDialoog } from './dialoog.js';
+import { h, $, api, zet, meld, euro, formulier, DEMO, meer, tijdlijn } from './hulp.js';
+import { foto, kaartje, productInfo, schapkast } from './winkel.js';
+import { toonDoos, toonPakketten } from './doos.js';
+import { toonDialoog, sluitDialoog, vraag } from './dialoog.js';
 import { toonBedrijf, toonActie, toonActieForm } from './bedrijf.js';
 import { toonMagazijn, toonInkoop, toonPakken, toonProducten, toonAanvragen } from './magazijn.js';
 
 if (DEMO) await DEMO.start();
 const app = $('#app'), thuis = $('#thuis');
 let zicht = null, ik = { rol: null }, beurt = 0;
-const START = { medewerker: '#doos', bedrijf: '#bedrijf', beheer: '#magazijn' };
+const START = { medewerker: '#pakket', persoon: '#mijn', bedrijf: '#bedrijf', beheer: '#magazijn' };
 
 const kop = () => zet($('#account'), ik.rol
-  ? h`<a href="${START[ik.rol]}">${ik.rol === 'medewerker' ? 'Mijn doos' : ik.rol === 'bedrijf' ? 'Mijn acties' : 'Magazijn'}</a><button class="link" data-doe="uit" id="uit">Uitloggen</button>`
-  : h`<a href="#inloggen">Inloggen</a><a class="knop" href="#code">Ik heb een code</a>`);
-async function binnen(r) { ik = { rol: r.sessie.rol }; ik = await api('ik'); kop(); location.hash = START[ik.rol]; }
+  ? h`<a href="${START[ik.rol]}">${ik.rol === 'medewerker' ? 'Mijn pakket' : ik.rol === 'persoon' ? 'Mijn pakketten' : ik.rol === 'bedrijf' ? 'Mijn acties' : 'Magazijn'}</a><button class="link" data-doe="uit" id="uit">Uitloggen</button>`
+  : h`<a href="#inloggen">Inloggen</a><a class="knop" href="#registreren">Account maken</a>`);
+async function binnen(r) {
+  if (r.pakket) { location.hash = `#pakket-${r.pakket}`; return; } // al ingelogd met een persoonlijk account
+  ik = await api('ik'); kop();
+  if (location.hash === START[ik.rol]) ga(); else location.hash = START[ik.rol];
+}
 
-const kaart = (titel, tekst, velden, knop, onder) => h`<section class="poort"><form id="poort"><h1>${titel}</h1><p>${tekst}</p>${velden}<button class="knop groot" type="submit">${knop}</button>${onder}</form></section>`;
+const kaart = (titel, tekst, velden, knop, onder) => h`<section class="poort"><form id="poort"><h1>${titel}</h1><p>${tekst}</p>${velden}<button class="knop breed" type="submit">${knop}</button>${onder}</form></section>`;
 const veld = (id, label, extra) => h`<div class="veld"><label for="${id}">${label}</label><input id="${id}" name="${id}" required ${extra}></div>`;
 function toonCode(el) {
-  zet(el, kaart('Vul je code in', 'Je vindt hem in de mail of op het kaartje van je werkgever.', veld('code', 'Je code van acht tekens', h`autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" class="codeveld"`), 'Open mijn doos', h`<p class="klein">Code kwijt? Vraag hem bij je werkgever.</p>`));
+  zet(el, kaart('Vul je code in', 'Je vindt hem in de mail of het bericht van je werkgever. Heb je een link? Dan heb je geen code nodig.', veld('code', 'Je code van acht tekens', h`autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" class="codeveld"`), 'Open mijn pakket', h`<p class="klein">Code kwijt? Vraag hem bij je werkgever.</p>`));
   if (DEMO) $('#code').value = DEMO.code;
   formulier($('#poort'), async (v) => binnen(await api('code', v)));
 }
 function toonInloggen(el) {
-  zet(el, kaart('Inloggen voor bedrijven', 'Medewerkers hebben geen account nodig, alleen een code.', h`${veld('email', 'E-mailadres', h`type="email" autocomplete="username"`)}${veld('wachtwoord', 'Wachtwoord', h`type="password" autocomplete="current-password"`)}`, 'Inloggen', h`<p class="klein">Nog geen account? <a href="#registreren">Maak er een</a>.</p>`));
+  zet(el, kaart('Inloggen', 'Voor bedrijven en voor persoonlijke accounts.', h`${veld('email', 'E-mailadres', h`type="email" autocomplete="username"`)}${veld('wachtwoord', 'Wachtwoord', h`type="password" autocomplete="current-password"`)}`, 'Inloggen', h`<p class="klein">Nog geen account? <a href="#registreren">Maak er een</a>. Of <a href="#code">gebruik je code</a>.</p>`));
   formulier($('#poort'), async (v) => binnen(await api('inloggen', v)));
 }
+const soort = (nu) => h`<nav class="wissel" aria-label="Soort account"><a href="#registreren" ${nu === 'b' ? h`aria-current="page"` : ''}>Voor mijn bedrijf</a><a href="#persoonlijk" ${nu === 'p' ? h`aria-current="page"` : ''}>Persoonlijk</a></nav>`;
+const inlog = h`${veld('email', 'E-mailadres', h`type="email" autocomplete="username"`)}${veld('wachtwoord', 'Wachtwoord, minstens 10 tekens', h`type="password" minlength="10" autocomplete="new-password" data-uitleg="Kies minstens 10 tekens."`)}`;
+const al = h`<p class="klein">Al een account? <a href="#inloggen">Log in</a>.</p>`;
 function toonRegistreren(el) {
-  zet(el, kaart('Account voor je bedrijf', 'Gratis en zonder verplichting. Je betaalt pas na een goedgekeurde actie.', h`${veld('bedrijf', 'Bedrijfsnaam', h`autocomplete="organization"`)}${veld('kvk', 'KVK-nummer', h`inputmode="numeric" pattern="[0-9]{8}" data-uitleg="Een KVK-nummer heeft acht cijfers."`)}${veld('naam', 'Je naam', h`autocomplete="name"`)}${veld('email', 'Zakelijk e-mailadres', h`type="email" autocomplete="username"`)}${veld('wachtwoord', 'Wachtwoord, minstens 10 tekens', h`type="password" minlength="10" autocomplete="new-password" data-uitleg="Kies minstens 10 tekens."`)}`, 'Account maken', h`<p class="klein">Al een account? <a href="#inloggen">Log in</a>.</p>`));
+  zet(el, kaart('Bedrijfsaccount maken', 'Gratis. Je betaalt pas als je een actie indient en de offerte goedkeurt.', h`${soort('b')}${veld('bedrijf', 'Bedrijfsnaam', h`autocomplete="organization"`)}${veld('kvk', 'KVK-nummer', h`inputmode="numeric" pattern="[0-9]{8}" data-uitleg="Een KVK-nummer heeft acht cijfers."`)}${veld('naam', 'Je naam', h`autocomplete="name"`)}${inlog}`, 'Bedrijfsaccount maken', al));
   formulier($('#poort'), async (v) => binnen(await api('registreren', v)));
+}
+function toonPersoonlijk(el) {
+  const mee = ik.rol === 'medewerker';
+  zet(el, kaart('Persoonlijk account maken', mee ? 'Je pakket gaat mee naar je account. Daarna kun alleen jij erbij.' : 'Bewaar je pakketten op één plek. Je voegt ze toe met de link of code van je werkgever.', h`${!mee && soort('p')}${veld('naam', 'Je naam', h`autocomplete="name"`)}${inlog}`, 'Persoonlijk account maken', al));
+  formulier($('#poort'), async (v) => binnen(await api('registreren.persoon', v)));
 }
 
 // [patroon, rol, scherm]
-const ROUTES = [[/^code$/, null, toonCode], [/^inloggen$/, null, toonInloggen], [/^registreren$/, null, toonRegistreren], [/^doos$/, 'medewerker', toonDoos],
+const ROUTES = [[/^code$/, null, toonCode], [/^inloggen$/, null, toonInloggen], [/^registreren$/, null, toonRegistreren], [/^persoonlijk$/, null, toonPersoonlijk], [/^winkel(?:-(\d+))?$/, null, toonWinkel],
+  [/^pakket$/, 'medewerker', (el) => toonDoos(el)], [/^pakket-(\d+)$/, 'persoon', toonDoos], [/^mijn$/, 'persoon', (el) => toonPakketten(el, ik)],
   [/^bedrijf$/, 'bedrijf', (el) => toonBedrijf(el, ik)], [/^nieuw$/, 'bedrijf', (el) => toonActieForm(el)], [/^actie-(\d+)$/, 'bedrijf', (el, id) => toonActie(el, id)], [/^wijzig-(\d+)$/, 'bedrijf', (el, id) => toonActieForm(el, id)],
   [/^magazijn$/, 'beheer', toonMagazijn], [/^inkoop$/, 'beheer', toonInkoop], [/^pakken-(\d+)$/, 'beheer', (el, id) => toonPakken(el, id)], [/^producten$/, 'beheer', toonProducten], [/^aanvragen$/, 'beheer', toonAanvragen]];
 
 async function ga() {
   const n = ++beurt, hash = location.hash.slice(1);
-  zicht?.weg?.(); zicht = null; app.oninput = app.onsubmit = null;
+  zicht?.weg?.(); zicht = null; app.oninput = app.onsubmit = null; delete document.body.dataset.kleur;
   if ($('#dialoog').open) sluitDialoog();
   const code = /^c-([A-Za-z0-9]+)$/.exec(hash)?.[1];
   if (code) { // haal de code meteen uit de adresbalk
@@ -47,10 +59,10 @@ async function ga() {
     try { return await binnen(await api('code', { code })); } catch (e) { meld(e.message, 'mis'); return ga(); }
   }
   const route = ROUTES.find(([p]) => p.test(hash)), open = !route;
-  thuis.hidden = !open; app.hidden = open; document.body.classList.toggle('inapp', !open);
+  thuis.hidden = !open; app.hidden = open; document.body.classList.toggle('inapp', !open && !/^winkel/.test(hash));
   if (open) { app.innerHTML = ''; const doel = hash && document.getElementById(hash); doel ? doel.scrollIntoView() : scrollTo(0, 0); return; }
   const [p, rol, scherm] = route;
-  if (rol && ik.rol !== rol) { location.hash = rol === 'medewerker' ? '#code' : '#inloggen'; return; }
+  if (rol && ik.rol !== rol) { location.hash = rol === 'medewerker' && !ik.rol ? '#code' : '#inloggen'; return; }
   scrollTo(0, 0);
   try {
     const z = await scherm(app, p.exec(hash)[1] && Number(p.exec(hash)[1]));
@@ -64,43 +76,37 @@ async function ga() {
 addEventListener('hashchange', ga);
 addEventListener('zicht', (e) => { zicht = e.detail; });
 
-// --- homepage -------------------------------------------------------------
-const { producten, ruimte, tarief } = await api('assortiment');
-const proef = maakMand(producten, 50, ruimte, ['koffie', 'olijfolie'].map((id) => ({ id, aantal: 1 })).filter((i) => producten.some((p) => p.id === i.id)));
-const SCHAP = ['stroopwafels', 'olijfolie', 'koffie', 'plaid', 'kaars', 'zeezoutreep', 'mok', 'worst', 'plant', 'bubbels', 'sokken', 'kaas', 'boek', 'muts'].filter((id) => proef.map.has(id));
-let laatst = '';
-function toonProef() {
-  const over = proef.budget - proef.uit;
-  zet($('#proefdoos'), doosBeeld(proef.items(), proef.map, { naam: 'jou', nieuw: laatst }));
-  zet($('#proefstand'), h`${muntrij(proef.uit, proef.budget)}<p class="stand" aria-live="polite">Nog ${munten(over)} over. ${proef.items().length > 0 && h`<button class="link" data-doe="proefleeg" id="proefleeg">Doos leegmaken</button>`}</p>`);
-  zet($('#proefschap'), h`${SCHAP.map((id) => { const p = proef.map.get(id), n = proef.aantal(id); return h`<li><button data-doe="proef" data-id="${id}" data-f="h-${id}" aria-pressed="${n > 0}" aria-disabled="${!n && !!proef.waarom(p)}" aria-label="${p.naam}, ${p.munten} munten">${kaartTekening(p)}${munten(p.munten)}</button></li>`; })}`);
-  laatst = '';
+// --- homepage en winkel ---------------------------------------------------
+const { producten, tarief } = await api('assortiment');
+const map = new Map(producten.map((p) => [p.id, p])), cats = [...new Set(producten.map((p) => p.categorie))];
+function toonWinkel(el, nr) {
+  zet(el, h`<section class="blad"><div class="kop"><div><h1>Assortiment</h1><p>Eén punt staat voor € 1, exclusief btw. Je team kiest binnen het budget dat jij geeft.</p></div><a class="knop" href="#registreren">Start een actie</a></div><div id="kast"></div><p class="klein">Startassortiment met richtprijzen. We bevestigen prijs en voorraad in de offerte. We verkopen geen alcohol.</p></section>`);
+  schapkast($('#kast'), producten, { cat: cats[nr - 1] ?? '' });
 }
-const kaartTekening = (p) => rauw(teken(p.tekening, .62));
-
-const winkelruit = (cat) => {
-  $('#etalage').innerHTML = producten.filter((p) => !cat || p.categorie === cat).map((p) => kaartje(p, '')).join('');
-  $$('#soorten button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.cat === cat));
-};
-$('#soorten').innerHTML = h`${['', ...new Set(producten.map((p) => p.categorie))].map((c) => h`<button class="filter" data-doe="soort" data-cat="${c}">${c || `Alle ${producten.length}`}</button>`)}`;
+const TEGEL = { 'Chocolade en zoet': 'tony-melk', 'Borrel en hartig': 'old-amsterdam', 'Koffie en thee': 'de-bonen', 'Drinken zonder alcohol': 'bubbels', Koken: 'pasta', 'Keuken en tafel': 'gietijzer', Wonen: 'bolsius', Verzorging: 'zeep', Elektronica: 'koptelefoon', 'Spel en ontspanning': 'puzzel', 'Buiten en onderweg': 'thermosbeker', 'Klussen en tuin': 'multitool', 'Kinderen en dieren': 'knuffel', Cadeaukaarten: 'vvv25' };
+$('#soorten').innerHTML = h`${cats.map((c, i) => h`<li><a href="#winkel-${i + 1}">${foto(map.get(TEGEL[c]) ?? producten.find((p) => p.categorie === c))}<span>${c}</span></a></li>`)}`;
+$('#etalage').innerHTML = h`${['bodum', 'jbl', 'tony-zeezout', 'catan', 'stanley', 'handdoek', 'lavazza', 'yankee', 'snijplank', 'lego'].filter((x) => map.has(x)).map((x) => kaartje(map.get(x), 'punten', ''))}`;
+$('#alles').textContent = `Bekijk alle ${producten.length} producten`;
+{ // voorbeeldplanning: altijd de eerstvolgende kerst
+  const nu = new Date(), j = nu.getMonth() === 11 ? nu.getFullYear() + 1 : nu.getFullYear();
+  $('#voorbeeldlijn').innerHTML = tijdlijn({ start: `${j}-10-25`, deadline: `${j}-11-19`, bezorgd: `${j}-12-17` }, 'ruim');
+}
 
 function reken() {
   const n = Math.max(0, Number($('#r-aantal').value) || 0), b = Number($('#r-budget').value), t = Number($('#r-thuis').value), loon = Math.max(0, Number($('#r-loon').value) || 0) * 100;
-  $('#r-budget-uit').textContent = `${b} munten`; $('#r-thuis-uit').textContent = `${t}%`;
+  $('#r-budget-uit').textContent = `€ ${b}`; $('#r-thuis-uit').textContent = `${t}%`;
   const inhoud = n * b * 100, inpak = n * tarief.inpak, bez = Math.round(n * t / 100) * tarief.thuis, ex = inhoud + inpak + bez;
-  zet($('#r-uit'), h`<p class="bedrag"><b>${euro(ex, 0)}</b> hoogstens, exclusief btw</p><p>${n ? euro(ex / n) : euro(0)} per persoon: ${euro(b * 100)} inhoud, ${euro(tarief.inpak)} inpakken${bez > 0 && h` en ${euro(bez / n)} bezorging`}.</p>`);
+  zet($('#r-uit'), h`<p class="bedrag"><b>${euro(ex, 0)}</b> hoogstens, exclusief btw</p><p>${n ? euro(ex / n) : euro(0)} per persoon: ${euro(b * 100)} aan producten, ${euro(tarief.inpak)} inpakken${bez > 0 && h` en ${euro(bez / n)} bezorging`}.</p>`);
   // Vrije ruimte 2027: 2,16% over de eerste 400.000 euro loonsom, 1,18% daarboven.
   const vrij = Math.min(loon, 4e7) * .0216 + Math.max(0, loon - 4e7) * .0118, incl = ex * 1.21, deel = vrij ? incl / vrij : 0;
-  zet($('#r-wkr'), loon ? h`<div class="muntbalk"><i style="width:${Math.min(100, deel * 100)}%"></i></div><p>Je vrije ruimte in 2027 is ongeveer <b>${euro(vrij, 0)}</b>. Deze dozen gebruiken daar hoogstens <b>${Math.round(deel * 100)}%</b> van${deel > 1 ? '. Over het deel erboven betaal je 80% eindheffing.' : '.'}</p>` : h`<p>Vul je loonsom in om te zien of het binnen de vrije ruimte past.</p>`);
+  zet($('#r-wkr'), loon ? h`<div class="meter"><i style="width:${Math.min(100, deel * 100)}%"></i></div><p>Je vrije ruimte in 2027 is ongeveer <b>${euro(vrij, 0)}</b>. Deze pakketten gebruiken daar hoogstens <b>${Math.round(deel * 100)}%</b> van${deel > 1 ? '. Over het deel erboven betaal je 80% eindheffing.' : '.'}</p>` : h`<p>Vul je loonsom in om te zien of het binnen de vrije ruimte past.</p>`);
 }
 $('#rekenaar').addEventListener('input', reken);
-formulier($('#aanvraagform'), async (v) => { await api('aanvraag', { ...v, aantal: Number(v.aantal), budget: Number(v.budget) }); zet($('#aanvraagform'), h`<h3>Je aanvraag is binnen</h3><p>We sturen je een voorstel voor ${meer(Number(v.aantal), 'doos', 'dozen')}. Wil je zelf alvast beginnen? <a href="#registreren">Maak een account</a>.</p>`); });
+formulier($('#aanvraagform'), async (v) => { await api('aanvraag', { ...v, aantal: Number(v.aantal), budget: Number(v.budget) }); zet($('#aanvraagform'), h`<h3>Je aanvraag is binnen</h3><p>We sturen je een voorstel voor ${meer(Number(v.aantal), 'pakket', 'pakketten')}. Wil je zelf alvast beginnen? <a href="#registreren">Maak een account</a>.</p>`); });
 
 const algemeen = {
-  proef(id) { if (proef.aantal(id)) proef.min(id); else { const w = proef.plus(id); if (w) return meld(w); laatst = id; } toonProef(); },
-  proefleeg() { proef.items().forEach((i) => { while (proef.aantal(i.id)) proef.min(i.id); }); toonProef(); $('#proefschap button')?.focus({ preventScroll: true }); },
-  soort: (_, k) => winkelruit(k.dataset.cat),
-  bekijk: (id) => toonDialoog(productInfo(proef.map.get(id))),
+  bekijk: (id) => toonDialoog(productInfo(map.get(id), 'punten')),
+  async wegaccount() { if (await vraag('Account verwijderen?', 'Je naam, e-mailadres en wachtwoord worden gewist. Een pakket dat je al koos, blijft bestaan en is weer bereikbaar via de link van je werkgever.', 'Account verwijderen')) { await api('account.verwijderen'); ik = { rol: null }; kop(); location.hash = '#top'; } },
   async uit() { await api('uitloggen'); ik = { rol: null }; kop(); location.hash = '#top'; },
   opnieuw: ga, sluitdialoog: sluitDialoog,
 };
@@ -114,6 +120,8 @@ document.addEventListener('click', async (e) => {
 });
 $('#dialoog').addEventListener('click', (e) => { if (e.target.id === 'dialoog') sluitDialoog(); });
 
+// Ontbreekt een foto, dan blijft er een rustig vlak over.
+addEventListener('error', (e) => { if (e.target.closest?.('.foto')) e.target.hidden = true; }, true);
 if (DEMO) DEMO.balk({ api, binnen });
-toonProef(); winkelruit(''); reken();
+reken();
 ik = await api('ik'); kop(); ga();

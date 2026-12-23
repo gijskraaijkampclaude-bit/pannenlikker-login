@@ -34,7 +34,7 @@ export function meld(t, soort = '') {
 export const euro = (ct, cijfers = 2) => new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: cijfers, maximumFractionDigits: cijfers }).format(ct / 100);
 export const datum = (d, kort) => new Intl.DateTimeFormat('nl-NL', kort ? { day: 'numeric', month: 'short', timeZone: 'UTC' } : { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(d.slice(0, 10) + 'T12:00:00Z'));
 export const meer = (n, een, veel) => `${n} ${n === 1 ? een : veel}`;
-export const velden = (f) => { const d = Object.fromEntries(new FormData(f)); $$('input[type=checkbox]', f).forEach((c) => { d[c.name] = c.checked; }); return d; };
+export const velden = (f) => { const d = Object.fromEntries(new FormData(f)); $$('input[type=checkbox]', f).forEach((c) => { if ('lijst' in c.dataset) { d[c.name] = $$(`[name="${c.name}"]:checked`, f).map((x) => x.value); } else d[c.name] = c.checked; }); return d; };
 
 // Eén plek voor alle formulieren: laat fouten bij het formulier zien en voorkomt dubbel versturen.
 export function formulier(f, doe) {
@@ -53,3 +53,11 @@ export function formulier(f, doe) {
     k.ariaBusy = 'false';
   });
 }
+
+// Budget in de eenheid die de werkgever koos.
+const EEN = { punten: 'punt', munten: 'munt', credits: 'credit' };
+export const prijs = (n, eenheid = 'punten') => eenheid === 'euro' ? `€ ${n}` : `${n} ${n === 1 ? EEN[eenheid] : eenheid}`;
+// De vier momenten van een actie op één lijn.
+export const tijdlijn = (d, klas = '') => { const nu = new Intl.DateTimeFormat('sv-SE').format(new Date());
+  return h`<ol class="tijdlijn ${klas}">${[['Kiezen vanaf', d.start], ['Kiezen tot en met', d.deadline], ['Uiterlijk bezorgd', d.bezorgd]].map(([t, x]) => h`<li class="${x && x <= nu ? 'geweest' : ''}"><span>${t}</span><b>${x ? datum(x, true) : 'Kies een datum'}</b></li>`)}</ol>`; };
+export async function kopieer(t, klaar) { try { await navigator.clipboard.writeText(t); meld(klaar); } catch { meld('Kopiëren lukt niet in deze browser.', 'mis'); } }

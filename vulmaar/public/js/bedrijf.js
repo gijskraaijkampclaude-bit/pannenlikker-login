@@ -1,62 +1,112 @@
-import { h, $, api, zet, meld, euro, datum, meer, formulier, DEMO } from './hulp.js';
-import { vraag } from './dialoog.js';
+import { h, $, $$, api, zet, meld, euro, datum, meer, formulier, prijs, tijdlijn, kopieer, DEMO } from './hulp.js';
+import { vraag, toonDialoog, sluitDialoog } from './dialoog.js';
 
 export const STATUS = { concept: 'Concept', ingediend: 'Wacht op akkoord', open: 'Open', gesloten: 'Gesloten', ingekocht: 'Wordt ingepakt', afgerond: 'Verzonden' };
 export const vlag = (s) => h`<span class="vlag ${s}">${STATUS[s]}</span>`;
-export const voortgang = (n, van) => h`<div class="muntbalk" role="img" aria-label="${n} van ${van} klaar"><i style="width:${van ? 100 * n / van : 0}%"></i></div>`;
+export const voortgang = (n, van) => h`<div class="meter" role="img" aria-label="${n} van ${van} klaar"><i style="width:${van ? 100 * n / van : 0}%"></i></div>`;
+const plus = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const vandaag = () => new Intl.DateTimeFormat('sv-SE').format(new Date());
 
 export async function toonBedrijf(el, ik) {
   const l = await api('acties');
-  zet(el, h`<section class="blad"><div class="kop"><div><h1>${ik.naam}</h1><p>Elke actie is één moment waarop je team een doos krijgt.</p></div><a class="knop" href="#nieuw">Nieuwe actie</a></div>
-    ${l.length ? h`<ul class="acties">${l.map((a) => h`<li><a href="#actie-${a.id}"><span><b>${a.naam}</b><small>${a.budget} munten per persoon, kiezen tot en met ${datum(a.deadline, true)}</small></span><span class="mid">${voortgang(a.kosten.klaar, a.kosten.aantal)}<small>${a.kosten.klaar} van ${a.kosten.aantal} klaar</small></span>${vlag(a.status)}</a></li>`)}</ul>`
-      : h`<div class="leeg"><h2>Begin met je eerste actie</h2><p>Kies een budget en een datum. Daarna voeg je je team toe. Je zit pas ergens aan vast als je de actie indient en wij hem goedkeuren.</p><a class="knop" href="#nieuw">Nieuwe actie</a></div>`}</section>`);
+  zet(el, h`<section class="blad"><div class="kop"><div><h1>${ik.naam}</h1><p>Elke actie is één moment waarop je team een pakket kiest.</p></div><a class="knop" href="#nieuw">Nieuwe actie</a></div>
+    ${l.length ? h`<ul class="acties">${l.map((a) => h`<li><a href="#actie-${a.id}"><span><b>${a.naam}</b><small>${prijs(a.budget, a.eenheid)} per persoon, sluit ${datum(a.deadline, true)}, bezorgd ${datum(a.bezorgd, true)}</small></span><span>${voortgang(a.kosten.klaar, a.kosten.aantal)}<small>${a.kosten.klaar} van ${a.kosten.aantal} klaar</small></span>${vlag(a.status)}</a></li>`)}</ul>`
+      : h`<div class="leeg"><h2>Maak je eerste actie</h2><p>Kies een budget en je datums, en voeg daarna je team toe. Je zit nergens aan vast totdat je de actie indient en wij hem goedkeuren.</p><a class="knop" href="#nieuw">Nieuwe actie</a></div>`}</section>`);
 }
 
-const lokaal = (dagen) => { const d = new Date(Date.now() + dagen * 864e5); return new Intl.DateTimeFormat('sv-SE').format(d); };
 export async function toonActieForm(el, id) {
-  const a = id ? await api('actie', { id }) : { naam: '', budget: 50, deadline: lokaal(21), levering: 'keuze', adres: '', boodschap: '', doneren: 1, geen_keuze: 'standaard' };
+  const [{ producten, doorloop }, oud] = await Promise.all([api('assortiment'), id ? api('actie', { id }) : null]);
+  const cats = [...new Set(producten.map((p) => p.categorie))], nu = vandaag(), loopt = oud?.status === 'open';
+  const a = oud ?? { naam: '', budget: 50, eenheid: 'punten', start: plus(nu, 3), deadline: plus(nu, 21), bezorgd: plus(nu, 38), herinner: 3, soorten: '', levering: 'keuze', adres: '', boodschap: '', kleur: 'groen', logo: '', doneren: 1, geen_keuze: 'standaard' };
+  const mag = a.soorten ? a.soorten.split('|') : cats; let logo = a.logo;
   const kies = (naam, w, t, u) => h`<label class="keus"><input type="radio" name="${naam}" value="${w}" ${a[naam] === w ? h`checked` : ''}><span><b>${t}</b>${u}</span></label>`;
-  zet(el, h`<section class="blad smal"><a class="terug" href="${id ? `#actie-${id}` : '#bedrijf'}">Terug</a><h1>${id ? 'Actie wijzigen' : 'Nieuwe actie'}</h1><form id="actieform">
-    <div class="veld"><label for="naam">Naam van de actie</label><input id="naam" name="naam" value="${a.naam}" maxlength="100" placeholder="Kerst 2027" required></div>
-    <div class="twee"><div class="veld"><label for="budget">Munten per persoon</label><input id="budget" name="budget" type="number" inputmode="numeric" min="10" max="500" value="${a.budget}" required><small>1 munt is € 1, exclusief btw</small></div>
-      <div class="veld"><label for="deadline">Kiezen tot en met</label><input id="deadline" name="deadline" type="date" min="${lokaal(1)}" value="${a.deadline}" required><small>Daarna duurt inkopen en inpakken ongeveer twee weken</small></div></div>
-    <fieldset><legend>Waar gaan de dozen heen?</legend>${kies('levering', 'bedrijf', 'Alles naar het bedrijf', 'Je deelt ze zelf uit.')}${kies('levering', 'thuis', 'Alles naar huis', 'Iedereen vult zelf een adres in. € 8,50 per doos.')}${kies('levering', 'keuze', 'Iedereen kiest zelf', 'Je betaalt alleen bezorging voor wie thuis kiest.')}</fieldset>
-    <div class="veld"><label for="adres">Bezorgadres van het bedrijf</label><input id="adres" name="adres" value="${a.adres}" maxlength="300" autocomplete="street-address" required></div>
-    <div class="veld"><label for="boodschap">Boodschap aan je team (mag leeg)</label><textarea id="boodschap" name="boodschap" rows="3" maxlength="600">${a.boodschap}</textarea></div>
-    <fieldset><legend>Wat als iemand niets kiest?</legend>${kies('geen_keuze', 'standaard', 'Dan vullen wij de doos', 'Met geliefde producten, naar het bedrijf.')}${kies('geen_keuze', 'niets', 'Dan komt er geen doos', 'Je betaalt er dan ook niets voor.')}</fieldset>
-    <label class="keus"><input type="checkbox" name="doneren" ${a.doneren ? h`checked` : ''}><span><b>Overgebleven munten mogen naar de voedselbank</b>Je team kiest dit zelf. Jij betaalt het geschonken bedrag.</span></label>
-    <button class="knop groot" type="submit">${id ? 'Wijzigingen bewaren' : 'Actie maken'}</button></form></section>`);
-  formulier($('#actieform'), async (v) => { const r = id ? await api('actie.wijzigen', { ...v, id }) : await api('actie.maken', v); location.hash = `#actie-${r.id}`; });
+  const opt = (naam, l) => l.map(([w, t]) => h`<option value="${w}" ${String(a[naam]) === String(w) ? h`selected` : ''}>${t}</option>`);
+  const deel = (t, u, v) => h`<div class="deel"><div><h2>${t}</h2><p class="klein">${u}</p></div><div class="velden">${v}</div></div>`;
+  const dag = (naam, label, uitleg) => h`<div class="veld"><label for="${naam}">${label}</label><input id="${naam}" name="${naam}" type="date" value="${a[naam]}" required>${uitleg && h`<small>${uitleg}</small>`}</div>`;
+  zet(el, h`<section class="blad midden"><a class="terug" href="${id ? `#actie-${id}` : '#bedrijf'}">Terug</a><h1>${id ? 'Actie aanpassen' : 'Nieuwe actie'}</h1>${loopt && h`<p class="uitleg">De actie loopt. Budget, assortiment en bezorging staan vast. Datums, boodschap en uitstraling kun je nog wijzigen.</p>`}<form id="actieform">
+    ${!loopt && deel('Budget', 'Geef iemand een ander bedrag? Dat stel je straks per persoon in.', h`<div class="veld"><label for="naam">Naam van de actie</label><input id="naam" name="naam" value="${a.naam}" maxlength="100" placeholder="Kerst 2027" required></div>
+      <div class="twee"><div class="veld"><label for="budget">Budget per persoon</label><input id="budget" name="budget" type="number" inputmode="numeric" min="5" max="1000" value="${a.budget}" data-uitleg="Kies een bedrag van 5 tot en met 1000." required><small>1 staat voor € 1, exclusief btw</small></div>
+      <div class="veld"><label for="eenheid">Je team ziet dit als</label><select id="eenheid" name="eenheid">${opt('eenheid', [['punten', 'Punten'], ['munten', 'Munten'], ['credits', 'Credits'], ['euro', "Euro's"]])}</select></div></div>`)}
+    ${deel('Planning', `Tussen sluiten en bezorgen hebben we minstens ${doorloop} dagen nodig om in te kopen en in te pakken.`, h`<div class="drie">${loopt ? '' : dag('start', 'Kiezen vanaf')}${dag('deadline', 'Kiezen tot en met')}${dag('bezorgd', 'Uiterlijk bezorgd')}</div><div id="lijn"></div>
+      <div class="veld"><label for="herinner">Automatische herinnering</label><select id="herinner" name="herinner">${opt('herinner', [[0, 'Geen herinnering'], [1, '1 dag voor sluiting'], [3, '3 dagen voor sluiting'], [5, '5 dagen voor sluiting'], [7, '7 dagen voor sluiting']])}</select><small>Alleen voor wie nog niet klaar is en een e-mailadres heeft</small></div>`)}
+    ${!loopt && deel('Bezorging', 'Heb je meer locaties? Dan kiest iedereen zelf waar het pakket heen gaat.', h`<fieldset><legend class="sr">Waar gaan de pakketten heen?</legend>${kies('levering', 'keuze', 'Iedereen kiest zelf', 'Naar het werk of naar huis. Je betaalt € 8,50 per pakket dat naar huis gaat.')}${kies('levering', 'bedrijf', 'Alles naar het werk', 'Je deelt de pakketten zelf uit.')}${kies('levering', 'thuis', 'Alles naar huis', '€ 8,50 per pakket.')}</fieldset>
+      <div class="veld"><label for="adres">Adres van het werk, één per regel</label><textarea id="adres" name="adres" rows="2" maxlength="2000" required>${a.adres}</textarea></div>`)}
+    ${!loopt && deel('Assortiment', 'Zet uit wat je niet wilt aanbieden.', h`<fieldset><legend class="sr">Soorten producten</legend><div class="vinken">${cats.map((c) => h`<label class="vink"><input type="checkbox" name="soorten" data-lijst value="${c}" ${mag.includes(c) ? h`checked` : ''}>${c}</label>`)}</div></fieldset><p class="rij"><button class="link" type="button" data-doe="alles">Alles aan</button><button class="link" type="button" data-doe="niets">Alles uit</button></p>`)}
+    ${deel('Uitstraling', 'Je team ziet jouw logo, kleur en boodschap.', h`<div class="veld"><label for="boodschap">Boodschap aan je team (mag leeg)</label><textarea id="boodschap" name="boodschap" rows="3" maxlength="600">${a.boodschap}</textarea></div>
+      <fieldset class="kleuren"><legend>Kleur</legend>${['groen', 'blauw', 'rood', 'grijs'].map((k) => h`<label data-kleur="${k}"><input type="radio" name="kleur" value="${k}" ${a.kleur === k ? h`checked` : ''}><i></i>${k[0].toUpperCase() + k.slice(1)}</label>`)}</fieldset>
+      <div class="veld"><label for="logobestand">Logo (mag leeg)</label><input id="logobestand" type="file" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG of WebP</small><div id="logobeeld"></div></div>`)}
+    ${!loopt && deel('Als het anders loopt', 'Wat gebeurt er met een open keuze of een restbedrag?', h`<fieldset><legend>Iemand kiest niets</legend>${kies('geen_keuze', 'standaard', 'Wij kiezen een pakket', 'Met producten die veel mensen lekker vinden, bezorgd op het werk.')}${kies('geen_keuze', 'niets', 'Er komt geen pakket', 'Je betaalt er dan ook niets voor.')}</fieldset>
+      <label class="keus"><input type="checkbox" name="doneren" ${a.doneren ? h`checked` : ''}><span><b>Restbedrag mag naar de voedselbank</b>Je medewerker beslist. Jij betaalt het geschonken bedrag.</span></label>`)}
+    <div class="deel onderaan"><div></div><div><button class="knop" type="submit">${id ? 'Wijzigingen bewaren' : 'Actie maken'}</button></div></div></form></section>`);
+  const f = $('#actieform'), dd = () => ({ start: f.start?.value ?? a.start, deadline: f.deadline.value, bezorgd: f.bezorgd.value });
+  const lijn = () => { const d = dd(); f.start?.setAttribute('min', nu); f.deadline.min = d.start > plus(nu, 1) ? d.start : plus(nu, 1); if (d.deadline) f.bezorgd.min = plus(d.deadline, doorloop); $('#lijn').innerHTML = tijdlijn(d); };
+  const beeld = () => zet($('#logobeeld'), logo ? h`<div class="rij"><img src="${logo}" alt="Je logo"><button type="button" class="link" data-doe="logoweg">Verwijder logo</button></div>` : '');
+  // Schuift de sluitdatum op, dan schuift de bezorgdatum mee als dat nodig is.
+  f.addEventListener('change', async (e) => {
+    if (e.target.id === 'deadline' && f.deadline.value && f.bezorgd.value < plus(f.deadline.value, doorloop)) { f.bezorgd.value = plus(f.deadline.value, doorloop); meld('We hebben de bezorgdatum mee opgeschoven.'); }
+    if (e.target.id === 'logobestand' && e.target.files[0]) { try { logo = await verklein(e.target.files[0]); beeld(); } catch { meld('Dit bestand kunnen we niet lezen. Kies een PNG, JPG of WebP.', 'mis'); } }
+    lijn();
+  });
+  lijn(); beeld();
+  for (const d of $$('input[type=date]', f)) d.dataset.uitleg = d.id === 'bezorgd' ? `Kies een datum minstens ${doorloop} dagen na de sluitdatum.` : d.id === 'deadline' ? 'Kies een datum na de eerste keuzedag.' : 'Kies vandaag of later.';
+  formulier(f, async (v) => { v.logo = logo; const r = id ? await api('actie.wijzigen', { ...v, herinner: Number(v.herinner), id }) : await api('actie.maken', { ...v, herinner: Number(v.herinner) }); location.hash = `#actie-${r.id}`; });
+  const zetAlle = (aan) => $$('[name=soorten]', f).forEach((c) => { c.checked = aan; });
+  return { doe: { alles: () => zetAlle(true), niets: () => zetAlle(false), logoweg() { logo = ''; $('#logobestand').value = ''; beeld(); } } };
+}
+// Een logo hoeft nooit groter dan 320 beeldpunten te zijn.
+async function verklein(bestand) {
+  const b = await createImageBitmap(bestand), s = Math.min(1, 320 / b.width, 160 / b.height), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(b.width * s)); c.height = Math.max(1, Math.round(b.height * s)); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+  return c.toDataURL('image/png');
 }
 
 export async function toonActie(el, id) {
   let a = await api('actie', { id }), zoek = '';
+  const link = (m) => `${location.href.split('#')[0]}#c-${m.code}`;
+  const bericht = (m) => `Hoi ${m.naam.split(' ')[0]}, je mag dit jaar zelf je pakket samenstellen. Je hebt ${prijs(m.budget ?? a.budget, a.eenheid)} te besteden en kunt kiezen tot en met ${datum(a.deadline)}: ${link(m)}`;
+  const kan = () => ['concept', 'ingediend', 'open'].includes(a.status);
   const teken = () => {
-    const k = a.kosten, kan = ['concept', 'ingediend', 'open'].includes(a.status), wacht = k.aantal - k.klaar;
+    const k = a.kosten, wacht = k.aantal - k.klaar, links = a.status === 'open' && a.medewerkers.some((m) => m.code);
     const rij = (t, n) => n > 0 && h`<tr><td>${t}</td><td>${euro(n)}</td></tr>`;
-    zet(el, h`<section class="blad"><a class="terug" href="#bedrijf">Alle acties</a><div class="kop"><div><h1>${a.naam}</h1><p>${vlag(a.status)} ${a.budget} munten per persoon. Kiezen kan tot en met ${datum(a.deadline)}.</p></div>
-      <div class="rij">${a.status === 'concept' && h`<a class="knop tweede" href="#wijzig-${a.id}">Wijzigen</a><button class="knop" data-doe="indienen">Actie indienen</button>`}
-      ${a.magKiezen && wacht > 0 && h`<button class="knop" data-doe="herinner">Herinner ${meer(wacht, 'collega', "collega's")}</button>`}</div></div>
-      ${a.status === 'ingediend' && h`<p class="uitleg">We kijken je actie na en sturen je de offerte. Na akkoord krijgt je team vanzelf de uitnodiging.</p>`}
+    zet(el, h`<section class="blad"><a class="terug" href="#bedrijf">Alle acties</a><div class="kop"><div><h1>${a.naam} ${vlag(a.status)}</h1><p>${prijs(a.budget, a.eenheid)} per persoon</p></div>
+      <div class="rij">${['concept', 'open'].includes(a.status) && h`<a class="knop tweede" href="#wijzig-${a.id}">Aanpassen</a>`}${a.status === 'concept' && h`<button class="knop" data-doe="indienen">Actie indienen</button>`}
+      ${a.magKiezen && wacht > 0 && h`<button class="knop" data-doe="herinner">Herinner ${meer(wacht, 'collega', "collega's")}</button>`}</div></div>${tijdlijn(a)}
+      ${a.status === 'ingediend' && h`<p class="uitleg">We kijken je actie na en sturen je de offerte. Na akkoord krijgt je team de uitnodiging en kun je hier de persoonlijke links kopiëren.</p>`}
       <div class="tweekolom"><div>
-        <h2>${k.klaar} van ${k.aantal} klaar</h2>${voortgang(k.klaar, k.aantal)}<p class="klein">Je ziet wie klaar is. Wat iemand koos en waar iemand woont, laten we niet zien.</p>
-        ${kan && h`<details ${k.aantal ? '' : h`open`}><summary>Medewerkers toevoegen</summary><form id="voeg"><div class="veld"><label for="lijst">Eén persoon per regel: naam, e-mailadres</label><textarea id="lijst" name="lijst" rows="5" placeholder="Sanne Vos, sanne@bedrijf.nl" required></textarea><small>Plakken uit Excel kan ook. Laat het e-mailadres weg voor wie geen mail heeft. Je krijgt dan een code om zelf uit te delen.</small></div><button class="knop" type="submit">Toevoegen</button></form></details>`}
-        ${k.aantal > 0 && h`<label class="zoek"><span class="sr">Zoek een medewerker</span><input id="zoekm" type="search" placeholder="Zoek op naam" value="${zoek}"></label><div class="tabel"><table class="mensen"><thead><tr><th>Naam</th><th>Code</th><th>Status</th><th><span class="sr">Actie</span></th></tr></thead><tbody id="mensen">${mensen(kan)}</tbody></table></div>
-        ${!DEMO && a.medewerkers.some((m) => m.code) && h`<button class="knop tweede" data-doe="print">Kaartjes met codes printen</button>`}`}</div>
-      <aside class="bon"><h2>${['concept', 'ingediend', 'open'].includes(a.status) ? 'Kosten tot nu toe' : 'Kosten'}</h2><table><tbody>${rij('Producten met 9% btw', k.laag)}${rij('Producten met 21% btw', k.hoog)}${rij(`Inpakken, ${meer(k.dozen, 'doos', 'dozen')}`, k.inpak)}${rij(`Thuisbezorgen, ${k.thuis}×`, k.bezorg)}${rij('Schenking voedselbank', k.donatie)}
+        <div class="kop"><h2>Je team</h2><p>${k.klaar} van ${k.aantal} klaar</p></div>${voortgang(k.klaar, k.aantal)}
+        ${kan() && h`<form id="voeg1" class="inlijn"><div class="veld"><label for="n1">Naam</label><input id="n1" name="naam" autocomplete="off" required></div><div class="veld"><label for="e1">E-mailadres (mag leeg)</label><input id="e1" name="email" type="email" autocomplete="off" data-uitleg="Vul een adres in zoals naam@bedrijf.nl."></div><div class="veld kort"><label for="b1">Budget</label><input id="b1" name="budget" type="number" min="5" max="1000" placeholder="${a.budget}" data-uitleg="5 tot 1000"></div><button class="knop" type="submit">Toevoegen</button></form>
+        <details><summary>Of plak een hele lijst</summary><form id="voeg"><div class="veld"><label for="lijst">Eén persoon per regel: naam, e-mailadres, eigen budget</label><textarea id="lijst" name="lijst" rows="5" placeholder="Sanne Vos, sanne@bedrijf.nl, 75" required></textarea><small>Plakken uit Excel kan ook. E-mailadres en budget mag je weglaten.</small></div><button class="knop tweede" type="submit">Lijst toevoegen</button></form></details>`}
+        ${k.aantal > 0 && h`<div class="zoekrij"><label class="zoek"><span class="sr">Zoek een medewerker</span><input id="zoekm" type="search" placeholder="Zoek op naam" value="${zoek}"></label>${links && h`<button class="link" data-doe="allelinks">Kopieer alle links</button>${!DEMO && h`<button class="link" data-doe="print">Print kaartjes</button>`}`}</div>
+        <div class="tabel"><table class="mensen"><thead><tr><th>Naam</th><th>Budget</th><th>Status</th><th>Persoonlijke link</th><th><span class="sr">Verwijderen</span></th></tr></thead><tbody id="mensen">${mensen()}</tbody></table></div>`}
+        <p class="klein">Je ziet wie klaar is, niet wat iemand kiest of waar iemand woont. Een persoonlijke link geeft toegang tot het pakket, dus stuur hem alleen naar die persoon. Zodra iemand begint, verdwijnt de link hier.</p></div>
+      <aside><h2>${kan() ? 'Kosten tot nu toe' : 'Kosten'}</h2><table><tbody>${rij('Producten, 9% btw', k.laag)}${rij('Producten, 21% btw', k.hoog)}${rij('Cadeaukaarten, geen btw', k.kaarten)}${rij(`Inpakken, ${meer(k.dozen, 'pakket', 'pakketten')}`, k.inpak)}${rij(`Thuisbezorgen, ${k.thuis}×`, k.bezorg)}${rij('Gift aan de voedselbank', k.donatie)}
         <tr class="som"><td>Exclusief btw</td><td>${euro(k.ex)}</td></tr>${rij('Btw 9%', k.btw9)}${rij('Btw 21%', k.btw21)}<tr class="som"><td>Inclusief btw</td><td>${euro(k.incl)}</td></tr></tbody></table>
-        <p class="klein">Meer dan ${euro(k.maximaal)} exclusief btw wordt het niet, ook niet als iedereen alles opmaakt. Munten die overblijven, betaal je niet.</p></aside></div>
+        <p class="klein">Het wordt nooit meer dan ${euro(k.maximaal)} exclusief btw. Budget dat overblijft, betaal je niet.</p></aside></div>
       ${a.status === 'concept' && h`<p><button class="link" data-doe="verwijder">Concept verwijderen</button></p>`}
-      <div class="kaartjes" aria-hidden="true">${a.medewerkers.filter((m) => m.code).map((m) => h`<div><b>${m.naam}</b><p>Hier is een doos. Vul maar.</p><p class="code">${m.code}</p><small>${location.host}/#code</small></div>`)}</div></section>`);
-    const f = $('#voeg'); if (f) formulier(f, async (v) => { const r = await api('medewerkers.toevoegen', { id, lijst: v.lijst }); a = r.actie; teken(); meld(`${meer(r.toegevoegd, 'medewerker', 'medewerkers')} toegevoegd${r.overgeslagen ? `, ${r.overgeslagen} stond al in de lijst` : ''}.`); });
+      <div class="kaartjes" aria-hidden="true">${a.medewerkers.filter((m) => m.code).map((m) => h`<div><b>${m.naam}</b><p>Stel zelf je pakket samen. Kiezen kan tot en met ${datum(a.deadline)}.</p><p class="code">${m.code}</p><small>${location.host}/#code</small></div>`)}</div></section>`);
+    const na = (r) => { a = r.actie; teken(); meld(`${meer(r.toegevoegd, 'persoon', 'personen')} toegevoegd${r.overgeslagen ? `, ${r.overgeslagen} stond al in de lijst` : ''}.`); };
+    if (kan()) {
+      formulier($('#voeg'), async (v) => na(await api('medewerkers.toevoegen', { id, lijst: v.lijst })));
+      formulier($('#voeg1'), async (v) => { na(await api('medewerkers.toevoegen', { id, lijst: [v.naam.replace(/[,;\t\n]/g, ' '), v.email, v.budget].join(',') })); $('#n1').focus(); });
+    }
   };
-  const mensen = (kan) => a.medewerkers.filter((m) => m.naam.toLowerCase().includes(zoek.toLowerCase())).map((m) => h`<tr><td>${m.naam}<small>${m.email || 'geen e-mailadres'}</small></td><td>${m.code ? h`<code>${m.code}</code>` : 'Per mail'}</td><td>${m.pak === 'verzonden' ? 'Verzonden' : m.automatisch ? 'Niets gekozen' : { uitgenodigd: 'Nog niet begonnen', bezig: 'Bezig', klaar: 'Klaar' }[m.status]}</td><td>${kan && h`<button class="link" data-doe="weg" data-id="${m.id}" data-naam="${m.naam}" aria-label="${m.naam} verwijderen">Verwijder</button>`}</td></tr>`);
-  el.oninput = (e) => { if (e.target.id === 'zoekm') { zoek = e.target.value; $('#mensen').innerHTML = h`${mensen(['concept', 'ingediend', 'open'].includes(a.status))}`; } };
+  const mensen = () => a.medewerkers.filter((m) => m.naam.toLowerCase().includes(zoek.toLowerCase())).map((m) => {
+    const budgetVrij = a.status === 'concept' || (a.status === 'open' && m.status === 'uitgenodigd'), b = prijs(m.budget ?? a.budget, a.eenheid);
+    return h`<tr><td>${m.naam}<small>${m.email || 'geen e-mailadres'}</small></td><td>${budgetVrij ? h`<button class="link" data-doe="budget" data-id="${m.id}" aria-label="Budget van ${m.naam} wijzigen, nu ${b}">${b}</button>` : b}</td><td>${m.pak === 'verzonden' ? 'Verzonden' : m.automatisch ? 'Niets gekozen' : { uitgenodigd: 'Nog niet begonnen', bezig: 'Bezig', klaar: 'Klaar' }[m.status]}</td>
+      <td>${a.status !== 'open' ? (kan() ? 'Na akkoord' : '') : m.code ? h`<span class="knopjes"><button class="mini" data-doe="link" data-id="${m.id}" aria-label="Kopieer de link van ${m.naam}">Link</button><button class="mini" data-doe="bericht" data-id="${m.id}" aria-label="Kopieer een bericht voor ${m.naam}">Bericht</button></span>` : 'In gebruik'}</td>
+      <td>${kan() && h`<button class="link" data-doe="weg" data-id="${m.id}" data-naam="${m.naam}" aria-label="${m.naam} verwijderen">Verwijder</button>`}</td></tr>`; });
+  el.oninput = (e) => { if (e.target.id === 'zoekm') { zoek = e.target.value; $('#mensen').innerHTML = h`${mensen()}`; } };
+  const wie = (x) => a.medewerkers.find((m) => m.id === Number(x));
   teken();
   return { doe: {
-    async indienen() { if (await vraag('Actie indienen?', `Wij kijken hem na en sturen een offerte van hoogstens ${euro(a.kosten.maximaal)} exclusief btw. Daarna kun je het budget en de datum niet meer zelf wijzigen.`, 'Indienen')) { a = await api('actie.indienen', { id }); teken(); } },
+    async indienen() { if (await vraag('Actie indienen?', `We sturen een offerte van hoogstens ${euro(a.kosten.maximaal)} exclusief btw. Budget, assortiment en bezorging staan daarna vast.`, 'Actie indienen')) { a = await api('actie.indienen', { id }); teken(); } },
     async herinner() { const r = await api('herinneren', { id }); meld(`${meer(r.aantal, 'herinnering staat', 'herinneringen staan')} klaar om te versturen.`); },
-    async weg(_, k) { if (await vraag(`${k.dataset.naam} verwijderen?`, 'De code werkt dan niet meer en een gevulde doos gaat verloren.', 'Verwijderen')) { a = await api('medewerker.verwijderen', { id, medewerker: Number(k.dataset.id) }); teken(); } },
+    link: (x) => kopieer(link(wie(x)), `Link van ${wie(x).naam} gekopieerd.`), bericht: (x) => kopieer(bericht(wie(x)), `Bericht voor ${wie(x).naam} gekopieerd.`),
+    allelinks: () => kopieer(a.medewerkers.filter((m) => m.code).map((m) => `${m.naam}\t${link(m)}`).join('\n'), 'Alle links gekopieerd. Je kunt ze in Excel plakken.'),
+    budget(x) { const m = wie(x);
+      toonDialoog(h`<form id="budgetform"><h2 id="dialoogtitel">Budget van ${m.naam}</h2><div class="veld"><label for="pb">Budget</label><input id="pb" name="budget" type="number" min="5" max="1000" value="${m.budget ?? ''}" placeholder="${a.budget}" data-uitleg="Kies een bedrag van 5 tot en met 1000."><small>Laat leeg voor het gewone budget van ${prijs(a.budget, a.eenheid)}</small></div><button class="knop" type="submit">Budget bewaren</button></form>`);
+      formulier($('#budgetform'), async (v) => { a = await api('medewerker.budget', { id, medewerker: m.id, budget: v.budget }); sluitDialoog(); teken(); }); },
+    async weg(x, k) { if (await vraag(`${k.dataset.naam} verwijderen?`, 'De link werkt dan niet meer en een gekozen pakket gaat verloren.', 'Verwijderen')) { a = await api('medewerker.verwijderen', { id, medewerker: Number(x) }); teken(); } },
     async verwijder() { if (await vraag('Concept verwijderen?', 'De actie en de lijst met medewerkers zijn dan weg.', 'Verwijderen')) { await api('actie.verwijderen', { id }); location.hash = '#bedrijf'; } },
     print: () => print(),
   } };

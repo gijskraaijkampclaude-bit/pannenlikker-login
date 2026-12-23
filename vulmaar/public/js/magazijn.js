@@ -1,15 +1,15 @@
-import { h, rauw, $, api, zet, meld, euro, datum, meer, velden } from './hulp.js';
+import { h, api, zet, meld, euro, datum, meer, velden, prijs, kopieer } from './hulp.js';
 import { vlag, voortgang } from './bedrijf.js';
-import { teken as plaatje } from './tekening.js';
+import { foto } from './winkel.js';
 import { vraag } from './dialoog.js';
 
 const tabs = (nu) => h`<nav class="tabs scroll" aria-label="Magazijn">${[['magazijn', 'Acties'], ['inkoop', 'Inkopen'], ['producten', 'Producten'], ['aanvragen', 'Aanvragen']].map(([k, t]) => h`<a href="#${k}" ${k === nu ? h`aria-current="page"` : ''}>${t}</a>`)}</nav>`;
 
 export async function toonMagazijn(el) {
-  const { acties, mails } = await api('overzicht');
+  const { acties, mails, ongecontroleerd } = await api('overzicht');
   const nu = { ingediend: 'Nakijken', open: 'Loopt', gesloten: 'Inkopen', ingekocht: 'Inpakken', afgerond: 'Klaar' };
-  zet(el, h`<section class="blad">${tabs('magazijn')}<h1>Acties</h1>${mails.wacht > 0 && h`<p class="uitleg">${meer(mails.wacht, 'bericht wacht', 'berichten wachten')} op verzending.</p>`}
-    ${acties.length ? Object.keys(nu).filter((s) => acties.some((a) => a.status === s)).map((s) => h`<h2>${nu[s]}</h2><ul class="acties">${acties.filter((a) => a.status === s).map((a) => { const m = a.kosten.laag + a.kosten.hoog - a.inkoop; return h`<li><div><span><b>${a.bedrijf}</b><small>${a.naam}, ${a.budget} munten, tot en met ${datum(a.deadline, true)}</small><small>${a.contact}, KVK ${a.kvk}</small></span>
+  zet(el, h`<section class="blad">${tabs('magazijn')}<h1>Acties</h1>${mails.wacht > 0 && h`<p class="uitleg">${meer(mails.wacht, 'bericht wacht', 'berichten wachten')} op verzending.</p>`}${ongecontroleerd > 0 && h`<p class="uitleg">Van ${meer(ongecontroleerd, 'product zijn', 'producten zijn')} prijs en etiket nog niet gecontroleerd. <a href="#producten">Naar producten</a></p>`}
+    ${acties.length ? Object.keys(nu).filter((s) => acties.some((a) => a.status === s)).map((s) => h`<h2>${nu[s]}</h2><ul class="acties">${acties.filter((a) => a.status === s).map((a) => { const m = a.kosten.laag + a.kosten.hoog + a.kosten.kaarten - a.inkoop; return h`<li><div><span><b>${a.bedrijf}</b><small>${a.naam}, ${prijs(a.budget, a.eenheid)}, sluit ${datum(a.deadline, true)}, bezorgen ${datum(a.bezorgd, true)}</small><small>${a.contact}, KVK ${a.kvk}</small></span>
       <span class="mid">${s === 'ingekocht' ? h`${voortgang(a.ingepakt, a.kosten.aantal)}<small>${a.ingepakt} van ${a.kosten.aantal} ingepakt</small>` : h`${voortgang(a.kosten.klaar, a.kosten.aantal)}<small>${a.kosten.klaar} van ${a.kosten.aantal} gekozen</small>`}</span>
       <span><b>${euro(a.kosten.ex)}</b><small>${euro(m)} marge op producten</small></span>
       <span class="rij">${s === 'ingediend' ? h`<button class="knop" data-doe="goed" data-id="${a.id}">Goedkeuren</button><button class="link" data-doe="terug" data-id="${a.id}">Terugsturen</button>` : s === 'open' ? h`<button class="knop tweede" data-doe="sluit" data-id="${a.id}" data-naam="${a.bedrijf}">Nu sluiten</button>` : s === 'gesloten' ? h`<a class="knop" href="#inkoop">Naar inkoop</a>` : h`<a class="knop ${s === 'afgerond' ? 'tweede' : ''}" href="#pakken-${a.id}">Paklijst</a>`}</span></div></li>`; })}</ul>`)
@@ -23,40 +23,42 @@ export async function toonMagazijn(el) {
 
 export async function toonInkoop(el) {
   const { regels, acties } = await api('inkoop'), per = Map.groupBy?.(regels, (r) => r.leverancier) ?? regels.reduce((m, r) => m.set(r.leverancier, [...(m.get(r.leverancier) ?? []), r]), new Map());
-  const lijst = [...per].map(([l, rs]) => `${l}\n${rs.filter((r) => r.bestel).map((r) => `${r.bestel}\t${r.naam}`).join('\n')}`).join('\n\n');
+  const lijst = [...per].map(([l, rs]) => `${l}\n${rs.filter((r) => r.bestel).map((r) => `${r.bestel}\t${r.merk} ${r.naam}`).join('\n')}`).join('\n\n');
   zet(el, h`<section class="blad">${tabs('inkoop')}<div class="kop"><div><h1>Inkopen</h1><p>${acties.length ? h`Alles wat nodig is voor ${acties.map((a) => a.bedrijf).join(', ')}, afgerond op hele verpakkingen.` : 'Hier komt de bestellijst zodra een actie gesloten is.'}</p></div>
     ${regels.length > 0 && h`<div class="rij"><button class="knop tweede" data-doe="kopie">Lijst kopiëren</button><button class="knop" data-doe="binnen">Alles is binnen</button></div>`}</div>
-    ${[...per].map(([l, rs]) => h`<h2>${l}</h2><div class="tabel"><table class="cijfers"><thead><tr><th>Product</th><th>Nodig</th><th>Op de plank</th><th>Bestellen</th><th>Bedrag</th></tr></thead><tbody>${rs.map((r) => h`<tr><td>${r.naam}</td><td>${r.nodig}</td><td>${r.plank}</td><td><b>${r.bestel}</b></td><td>${euro(r.bedrag)}</td></tr>`)}<tr class="som"><td colspan="4">Totaal ${l}</td><td>${euro(rs.reduce((n, r) => n + r.bedrag, 0))}</td></tr></tbody></table></div>`)}
+    ${[...per].map(([l, rs]) => h`<h2>${l}</h2><div class="tabel"><table class="cijfers"><thead><tr><th>Product</th><th>Nodig</th><th>Op de plank</th><th>Bestellen</th><th>Bedrag</th></tr></thead><tbody>${rs.map((r) => h`<tr><td>${r.merk} ${r.naam}</td><td>${r.nodig}</td><td>${r.plank}</td><td><b>${r.bestel}</b></td><td>${euro(r.bedrag)}</td></tr>`)}<tr class="som"><td colspan="4">Totaal ${l}</td><td>${euro(rs.reduce((n, r) => n + r.bedrag, 0))}</td></tr></tbody></table></div>`)}
     ${acties.length > 0 && !regels.length && h`<p>Niemand koos producten. <button class="link" data-doe="binnen">Rond de acties af</button></p>`}</section>`);
   return { doe: {
-    async kopie() { try { await navigator.clipboard.writeText(lijst); meld('Gekopieerd.'); } catch { meld('Kopiëren lukt niet in deze browser. Selecteer de tabel zelf.'); } },
+    kopie: () => kopieer(lijst, 'Lijst gekopieerd.'),
     async binnen() { if (await vraag('Is alles binnen?', 'De voorraad wordt bijgewerkt en de paklijsten komen vrij.', 'Ja, alles is binnen')) { await api('inkoop.ontvangen', { acties: acties.map((a) => a.id) }); location.hash = '#magazijn'; } },
   } };
 }
 
 export async function toonPakken(el, id) {
   let a = await api('paklijst', { id });
-  const teken = () => zet(el, h`<section class="blad"><a class="terug" href="#magazijn">Alle acties</a><h1>Inpakken voor ${a.bedrijf}</h1><p>${a.dozen.filter((d) => d.pak !== 'wacht').length} van ${meer(a.dozen.length, 'doos', 'dozen')} ingepakt. Dozen voor het bedrijf gaan naar ${a.adres}.</p>
-    <ul class="paklijst">${a.dozen.map((d) => h`<li class="${d.pak}"><div class="kop"><div><h2>${d.naam}</h2><p>${d.levering === 'thuis' && d.adres ? h`Naar huis: ${d.adres.straat}, ${d.adres.postcode} ${d.adres.plaats}` : 'Naar het bedrijf'}</p></div>${d.pak === 'wacht' ? h`<button class="knop" data-doe="pak" data-pak="ingepakt" data-id="${d.id}">Ingepakt</button>` : d.pak === 'ingepakt' ? h`<span class="rij"><button class="knop" data-doe="pak" data-pak="verzonden" data-id="${d.id}">Verzonden</button><button class="link" data-doe="pak" data-pak="wacht" data-id="${d.id}">Terug</button></span>` : h`<span class="vlag afgerond">Verzonden</span>`}</div>
-      <ul class="dingen">${d.items.map((i) => h`<li>${rauw(plaatje(i.tekening))}<span><b>${i.aantal}×</b> ${i.naam}</span></li>`)}</ul></li>`)}</ul></section>`);
+  const teken = () => zet(el, h`<section class="blad"><a class="terug" href="#magazijn">Alle acties</a><h1>Inpakken voor ${a.bedrijf}</h1><p>${a.dozen.filter((d) => d.pak !== 'wacht').length} van ${meer(a.dozen.length, 'pakket', 'pakketten')} ingepakt. Uiterlijk bezorgen op ${datum(a.bezorgd)}.</p>
+    <ul class="paklijst">${a.dozen.map((d) => h`<li class="${d.pak}"><div class="kop"><div><h2>${d.naam} <span class="vlag">Doos ${d.doos}</span></h2><p>${d.levering === 'thuis' && d.adres ? h`Naar huis: ${d.adres.straat}, ${d.adres.postcode} ${d.adres.plaats}` : `Naar het werk: ${d.vestiging || a.adres.split('\n')[0]}`}</p></div>${d.pak === 'wacht' ? h`<button class="knop" data-doe="pak" data-pak="ingepakt" data-id="${d.id}">Ingepakt</button>` : d.pak === 'ingepakt' ? h`<span class="rij"><button class="knop" data-doe="pak" data-pak="verzonden" data-id="${d.id}">Verzonden</button><button class="link" data-doe="pak" data-pak="wacht" data-id="${d.id}">Terug</button></span>` : h`<span class="vlag afgerond">Verzonden</span>`}</div>
+      <ul class="dingen">${d.items.map((i) => h`<li>${foto(i)}<span><b>${i.aantal}×</b> ${i.merk} ${i.naam}</span></li>`)}</ul></li>`)}</ul></section>`);
   teken();
   return { doe: { async pak(m, k) { a = await api('pak.zetten', { medewerker: Number(m), pak: k.dataset.pak }); teken(); } } };
 }
 
 export async function toonProducten(el) {
   const l = await api('producten');
-  zet(el, h`<section class="blad">${tabs('producten')}<h1>Producten</h1><p>Een nieuwe prijs geldt alleen voor dozen die nog open zijn. Laat de oplage leeg als je onbeperkt kunt bijbestellen.</p>
-    <ul class="beheerlijst">${l.map((p) => h`<li><form data-id="${p.id}"><span class="plaatje">${rauw(plaatje(p.tekening))}</span><span class="wie"><b>${p.naam}</b><small>${p.leverancier}, per ${p.eenheid}, ${p.btw}% btw</small></span>
-      ${[['munten', 'Munten', p.munten, 1], ['inkoop', 'Inkoop in euro', (p.inkoop / 100).toFixed(2), .01], ['plank', 'Op de plank', p.plank, 1], ['maximaal', 'Oplage', p.maximaal ?? '', 1]].map(([n, t, w, s]) => h`<label>${t}<input type="number" name="${n}" value="${w}" min="0" step="${s}"></label>`)}
-      <label class="vink"><input type="checkbox" name="actief" ${p.actief ? h`checked` : ''}>In de winkel</label><button class="knop tweede" type="submit">Bewaar</button></form></li>`)}</ul></section>`);
+  const veld = (p, n, t, w, s) => h`<div class="veld"><label for="${n}-${p.id}">${t}</label><input id="${n}-${p.id}" name="${n}" value="${w}" ${s ? h`type="number" min="0" step="${s}"` : ''}></div>`;
+  zet(el, h`<section class="blad">${tabs('producten')}<h1>Producten</h1><p>De prijzen zijn ramingen tot je ze bij de leverancier hebt opgevraagd. Een nieuwe prijs geldt alleen voor pakketten die nog open zijn.</p>
+    <ul class="beheerlijst">${l.map((p) => h`<li><details><summary>${foto(p)}<span class="wie"><b>${p.merk} ${p.naam}</b><small>${p.leverancier}</small></span><span>${p.munten} punten</span><span>${euro(p.inkoop)} inkoop</span><span class="vlag ${p.gecontroleerd ? 'afgerond' : ''}">${!p.actief ? 'Niet in de winkel' : p.gecontroleerd ? 'Gecontroleerd' : 'Nog controleren'}</span></summary>
+      <form data-id="${p.id}"><div class="vier">${veld(p, 'munten', 'Punten', p.munten, 1)}${veld(p, 'inkoop', 'Inkoop in euro', (p.inkoop / 100).toFixed(2), .01)}${veld(p, 'plank', 'Op voorraad', p.plank, 1)}${veld(p, 'maximaal', 'Oplage (mag leeg)', p.maximaal ?? '', 1)}</div>
+      <div class="twee">${veld(p, 'leverancier', 'Leverancier', p.leverancier)}${veld(p, 'labels', 'Dieet, met komma\'s', p.labels)}</div>${veld(p, 'allergenen', 'Allergenen volgens het etiket', p.allergenen)}
+      <div class="rij"><label class="vink"><input type="checkbox" name="actief" ${p.actief ? h`checked` : ''}>In de winkel</label><label class="vink"><input type="checkbox" name="gecontroleerd" ${p.gecontroleerd ? h`checked` : ''}>Prijs en etiket gecontroleerd</label><button class="knop" type="submit">Product bewaren</button></div></form></details></li>`)}</ul></section>`);
   el.onsubmit = async (e) => {
     e.preventDefault(); const v = velden(e.target);
-    try { await api('product.wijzigen', { ...v, inkoop: Math.round(Number(v.inkoop) * 100), id: e.target.dataset.id }); meld('Product bewaard.'); } catch (x) { meld(x.message, 'mis'); }
+    try { await api('product.wijzigen', { ...v, inkoop: Math.round(Number(v.inkoop) * 100), id: e.target.dataset.id }); const f = e.target.closest('li').querySelector('.vlag'); f.textContent = !v.actief ? 'Niet in de winkel' : v.gecontroleerd ? 'Gecontroleerd' : 'Nog controleren'; f.classList.toggle('afgerond', v.actief && v.gecontroleerd); meld('Product bewaard.'); } catch (x) { meld(x.message, 'mis'); }
   };
 }
 
 export async function toonAanvragen(el) {
   const { aanvragen: l } = await api('overzicht');
-  zet(el, h`<section class="blad">${tabs('aanvragen')}<h1>Aanvragen</h1>${l.length ? h`<ul class="acties">${l.map((a) => h`<li class="${a.afgehandeld ? 'weg' : ''}"><div><span><b>${a.bedrijf}</b><small>${a.naam}, ${a.email}</small></span><span><b>${a.aantal} dozen van ${a.budget} munten</b><small>${a.bericht || 'Geen bericht'}</small></span><span><small>${datum(a.aangemaakt, true)}</small></span><button class="knop tweede" data-doe="af" data-id="${a.id}">${a.afgehandeld ? 'Heropenen' : 'Afgehandeld'}</button></div></li>`)}</ul>` : h`<div class="leeg"><h2>Nog geen aanvragen</h2><p>Bedrijven die het formulier op de homepage invullen, komen hier binnen.</p></div>`}</section>`);
+  zet(el, h`<section class="blad">${tabs('aanvragen')}<h1>Aanvragen</h1>${l.length ? h`<ul class="acties">${l.map((a) => h`<li class="${a.afgehandeld ? 'weg' : ''}"><div><span><b>${a.bedrijf}</b><small>${a.naam}, ${a.email}</small></span><span><b>${a.aantal} pakketten van € ${a.budget}</b><small>${a.bericht || 'Geen bericht'}</small></span><span><small>${datum(a.aangemaakt, true)}</small></span><button class="knop tweede" data-doe="af" data-id="${a.id}">${a.afgehandeld ? 'Heropenen' : 'Afgehandeld'}</button></div></li>`)}</ul>` : h`<div class="leeg"><h2>Nog geen aanvragen</h2><p>Bedrijven die het formulier op de homepage invullen, komen hier binnen.</p></div>`}</section>`);
   return { doe: { async af(id) { await api('aanvraag.afhandelen', { id }); await toonAanvragen(el); } } };
 }

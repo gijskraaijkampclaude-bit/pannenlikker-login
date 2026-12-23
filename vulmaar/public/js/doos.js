@@ -1,123 +1,111 @@
-import { h, $, $$, api, zet, meld, datum, meer, formulier } from './hulp.js';
-import { doosBeeld, kaartje, stapper, productInfo, munten, muntrij, LABEL } from './winkel.js';
+import { h, $, $$, api as roep, zet, meld, datum, formulier, prijs, tijdlijn } from './hulp.js';
+import { foto, stapper, productInfo, schapkast } from './winkel.js';
 import { toonDialoog, sluitDialoog } from './dialoog.js';
 
 /** Rekent mee in de browser; de server controleert alles nog een keer. */
-export function maakMand(producten, budget, ruimte, items = []) {
+function maakMand(producten, budget, eenheid, items) {
   const map = new Map(producten.map((p) => [p.id, p])), in_ = new Map(items.map((i) => [i.id, i.aantal]));
-  const som = (k) => [...in_].reduce((n, [id, a]) => n + a * (map.get(id)?.[k] ?? 0), 0);
   const m = {
     map, budget, aantal: (id) => in_.get(id) ?? 0, items: () => [...in_].map(([id, aantal]) => ({ id, aantal })),
-    get uit() { return som('munten'); }, get plek() { return som('ruimte'); },
+    get uit() { return [...in_].reduce((n, [id, a]) => n + a * (map.get(id)?.munten ?? 0), 0); },
     waarom(p) {
-      if (p.over !== null && m.aantal(p.id) >= p.over) return `Van ${p.naam} zijn er niet meer.`;
-      if (p.munten > budget - m.uit) return `Hiervoor heb je ${meer(p.munten - (budget - m.uit), 'munt', 'munten')} te weinig.`;
-      if (p.ruimte > ruimte - m.plek) return 'De doos is vol. Haal er iets uit om plaats te maken.';
+      if (p.over !== null && m.aantal(p.id) >= p.over) return `${p.merk} ${p.naam} is uitverkocht.`;
+      if (m.aantal(p.id) >= 20) return 'Je kunt er hoogstens 20 kiezen.';
+      if (p.munten > budget - m.uit) return `Hiervoor kom je ${prijs(p.munten - (budget - m.uit), eenheid)} tekort. Haal iets anders uit je pakket.`;
       return '';
     },
-    plus(id) { const p = map.get(id), w = m.waarom(p); if (w) return w; in_.set(id, m.aantal(id) + 1); return ''; },
+    plus(id) { const w = m.waarom(map.get(id)); if (!w) in_.set(id, m.aantal(id) + 1); return w; },
     min(id) { const n = m.aantal(id) - 1; n > 0 ? in_.set(id, n) : in_.delete(id); },
   };
   return m;
 }
+const afzender = (d) => h`<div class="afzender">${d.logo ? h`<img src="${d.logo}" alt="${d.bedrijf}">` : h`<b>${d.bedrijf}</b>`}</div>`;
+const regel = (p, n, d, knop) => h`<li>${foto(p)}<span><small>${p.merk}</small>${n > 1 && h`${n}× `}${p.naam}</span><span class="rechts"><b>${prijs(n * p.munten, d.eenheid)}</b>${knop}</span></li>`;
 
-export async function toonDoos(el) {
-  const d = await api('doos');
-  if (d.status === 'klaar' || !d.open) return toonDicht(el, d);
-  // Een product dat intussen uit het assortiment is, valt uit de doos.
-  const bekend = new Set(d.producten.map((p) => p.id));
-  const weg = d.items.filter((i) => !bekend.has(i.id)).length;
-  const mand = maakMand(d.producten, d.budget, d.ruimte, d.items.filter((i) => bekend.has(i.id)));
-  const voornaam = d.naam.split(' ')[0], f = { cat: '', zoek: '', labels: new Set(), past: false };
-  if (weg) meld('Een product uit je doos is niet meer leverbaar. Kies iets anders.');
+/** pakket: het nummer bij een persoonlijk account; via een link weet de server het al. */
+export async function toonDoos(el, pakket) {
+  const api = (n, i) => roep(n, { ...i, pakket });
+  const d = await api('doos'); document.body.dataset.kleur = d.kleur;
+  if (d.status === 'klaar' || !d.open) return toonKlaar(el, d, api);
+  const bekend = new Set(d.producten.map((p) => p.id)), blijft = d.items.filter((i) => bekend.has(i.id));
+  if (blijft.length < d.items.length) meld('Een product uit je pakket is niet meer leverbaar. Kies iets anders.');
+  const mand = maakMand(d.producten, d.budget, d.eenheid, blijft), voornaam = d.naam.split(' ')[0];
 
-  zet(el, h`<section class="vuller">
-    <div class="doospaneel"><div class="plakt">
-      <p class="groet">Dag ${voornaam}, ${d.bedrijf} geeft je <b>${d.budget} munten</b>.</p>${d.boodschap && h`<blockquote>${d.boodschap}</blockquote>`}
-      <div id="beeld"></div><div id="stand"></div>
-      <button class="knop groot" data-doe="dicht">Doos dichtdoen</button><p class="klein"><span id="bewaard">Je keuze wordt vanzelf bewaard.</span> Kiezen kan tot en met ${datum(d.deadline)}.</p><div id="inhoudlijst"></div></div></div>
-    <div class="winkel"><h1>Vul je doos</h1>
-      <div class="filters"><label class="zoek"><span class="sr">Zoek een product</span><input id="zoek" type="search" placeholder="Zoek op naam, bijvoorbeeld thee" autocomplete="off"></label>
-        <div class="rij scroll" role="group" aria-label="Soort">${['', ...new Set(d.producten.map((p) => p.categorie))].map((c) => h`<button class="filter" data-doe="cat" data-cat="${c}" aria-pressed="${!c}">${c || 'Alles'}</button>`)}</div>
-        <div class="rij" role="group" aria-label="Dieet en budget">${Object.entries(LABEL).map(([k, v]) => h`<label class="vink"><input type="checkbox" data-label="${k}">${v}</label>`)}<label class="vink"><input type="checkbox" id="past">Past nog in mijn doos</label></div></div>
-      <ul class="schap" id="schap"></ul><p id="niets" hidden>Niets gevonden. <button class="link" data-doe="wis">Wis de filters</button></p></div>
-    <div class="balk"><div id="balkstand"></div><button class="knop" data-doe="dicht">Doos dichtdoen</button></div></section>`);
+  zet(el, h`<section class="samenstellen"><div class="welkom">${afzender(d)}<div><h1>${voornaam}, stel je pakket samen</h1><p>Je hebt <b>${prijs(d.budget, d.eenheid)}</b> om te besteden.${d.boodschap && h` <q>${d.boodschap}</q>`}</p></div>${tijdlijn(d)}</div>
+    <div class="kiesvlak"><div id="kast"></div><aside class="pakket" id="pakket" aria-label="Je pakket"></aside></div>
+    <div class="balk"><div id="balkstand"></div><button class="knop tweede" data-doe="toonpakket">Bekijk</button><button class="knop" data-doe="dicht">Doorgeven</button></div></section>`);
 
-  let nieuw = '', wacht, bezig = Promise.resolve(), vuil = false;
+  let wacht, bezig = Promise.resolve(), vuil = false, bewaard = 'Je keuze wordt vanzelf bewaard.';
   const knop = (p) => stapper(p, mand.aantal(p.id), !mand.waarom(p));
+  const kast = schapkast($('#kast'), d.producten, { eenheid: d.eenheid, knop, past: (p) => mand.aantal(p.id) || !mand.waarom(p) });
+  const inhoud = () => { const over = mand.budget - mand.uit; return h`<h2>Je pakket</h2><div class="meter" aria-hidden="true"><i style="width:${100 * mand.uit / mand.budget}%"></i></div><p class="stand" aria-live="polite"><span>${prijs(mand.uit, d.eenheid)} gekozen</span><b>${prijs(over, d.eenheid)} over</b></p>
+    ${mand.items().length ? h`<ul class="regels">${mand.items().map((i) => regel(mand.map.get(i.id), i.aantal, d, h`<button class="link" data-doe="min" data-id="${i.id}" data-f="l-${i.id}" aria-label="Verwijder ${mand.map.get(i.id).naam}">Verwijder</button>`))}</ul>` : h`<p class="leegte">Nog niets gekozen. Kies links je eerste product.</p>`}
+    <button class="knop breed" data-doe="dicht" data-sluit data-f="dicht">Keuze doorgeven</button><p class="klein bewaard">${bewaard}</p>`; };
   const bij = () => {
-    const over = mand.budget - mand.uit, vakjes = d.ruimte - mand.plek;
-    $('#beeld').innerHTML = doosBeeld(mand.items(), mand.map, { naam: voornaam, nieuw });
-    zet($('#stand'), h`${muntrij(mand.uit, mand.budget)}<p class="stand" aria-live="polite">Nog ${munten(over)} en ${meer(vakjes, 'vakje', 'vakjes')} vrij</p>`);
-    zet($('#inhoudlijst'), h`<ul class="lijst">${mand.items().map((i) => { const p = mand.map.get(i.id); return h`<li><span>${i.aantal > 1 && h`${i.aantal}× `}${p.naam}</span><button class="link" data-doe="min" data-id="${p.id}" data-f="l-${p.id}" aria-label="${p.naam} uit de doos">Eruit</button></li>`; })}</ul>`);
-    $('#balkstand').innerHTML = h`${munten(over)}<small>over, ${meer(mand.items().reduce((n, i) => n + i.aantal, 0), 'ding', 'dingen')} in je doos</small>`;
-    $$('#schap .product').forEach((li) => { const p = mand.map.get(li.dataset.id); li.classList.toggle('kanniet', !!mand.waarom(p) && !mand.aantal(p.id)); zet($('.actie', li), knop(p)); });
-    nieuw = '';
+    zet($('#pakket'), inhoud()); if ($('#dialoog').open && $('#inpakket')) zet($('#inpakket'), inhoud());
+    const n = mand.items().reduce((x, i) => x + i.aantal, 0);
+    $('#balkstand').innerHTML = h`<b>${prijs(mand.budget - mand.uit, d.eenheid)} over</b><small>${n} ${n === 1 ? 'product' : 'producten'}</small>`;
+    $$('#schap .product').forEach((li) => { const p = mand.map.get(li.dataset.id); li.classList.toggle('gekozen', mand.aantal(p.id) > 0); zet($('.actie', li), knop(p)); });
   };
-  const schap = () => {
-    const z = f.zoek.toLowerCase(), l = d.producten.filter((p) => (!f.cat || p.categorie === f.cat) && (!z || `${p.naam} ${p.categorie} ${p.omschrijving}`.toLowerCase().includes(z))
-      && [...f.labels].every((x) => p.labels.split(',').includes(x)) && (!f.past || mand.aantal(p.id) || !mand.waarom(p)));
-    $('#schap').innerHTML = l.map((p) => kaartje(p, knop(p))).join(''); $('#niets').hidden = l.length > 0; bij();
-  };
+  const zeg = (t) => { bewaard = t; $$('.bewaard').forEach((b) => { b.textContent = t; }); };
   const bewaar = () => {
     clearTimeout(wacht);
-    bezig = bezig.then(async () => {
+    return bezig = bezig.then(async () => {
       if (!vuil) return; vuil = false;
-      try { await api('doos.bewaren', { items: mand.items() }); if ($('#bewaard')) $('#bewaard').textContent = 'Bewaard.'; }
-      catch (e) { vuil = true; if ($('#bewaard')) $('#bewaard').textContent = 'Nog niet bewaard.'; meld(e.message, 'mis'); }
+      try { await api('doos.bewaren', { items: mand.items() }); zeg('Bewaard.'); } catch (e) { vuil = true; zeg('Nog niet bewaard.'); meld(e.message, 'mis'); }
     });
-    return bezig;
   };
-  const wijzig = () => { vuil = true; $('#bewaard').textContent = 'Bewaren…'; clearTimeout(wacht); wacht = setTimeout(bewaar, 500); bij(); };
-  const doe = {
-    plus(id) { const w = mand.plus(id); if (w) return meld(w); nieuw = id; wijzig(); },
+  const wijzig = () => { vuil = true; bewaard = 'Bewaren…'; clearTimeout(wacht); wacht = setTimeout(bewaar, 500); bij(); };
+  $('#kast').addEventListener('input', bij);
+  bij();
+  return { weg: () => { if (vuil) bewaar(); }, doe: {
+    plus(id) { const w = mand.plus(id); if (w) return meld(w); wijzig(); },
     min(id) { mand.min(id); wijzig(); },
-    bekijk(id) { const p = mand.map.get(id); toonDialoog(productInfo(p, mand.waarom(p) ? h`<p class="klein">${mand.waarom(p)}</p>` : h`<button class="knop" data-doe="plus" data-id="${id}" data-sluit>In de doos</button>`)); },
-    cat(_, k) { f.cat = k.dataset.cat; $$('.filter', el).forEach((b) => b.setAttribute('aria-pressed', b === k)); schap(); },
-    wis() { f.cat = f.zoek = ''; f.labels.clear(); f.past = false; $('#zoek').value = ''; $$('.filters input[type=checkbox]').forEach((c) => { c.checked = false; }); $$('.filter', el).forEach((b) => b.setAttribute('aria-pressed', !b.dataset.cat)); schap(); },
-    dicht: () => sluiten(el, d, mand, bewaar),
-  };
-  el.oninput = (e) => {
-    if (e.target.id === 'zoek') f.zoek = e.target.value.trim();
-    else if (e.target.id === 'past') f.past = e.target.checked;
-    else if (e.target.dataset.label) f.labels[e.target.checked ? 'add' : 'delete'](e.target.dataset.label);
-    else return;
-    schap();
-  };
-  schap();
-  return { doe, weg: () => { if (vuil) bewaar(); } };
+    bekijk(id) { const p = mand.map.get(id), w = mand.waarom(p); toonDialoog(productInfo(p, d.eenheid, w ? h`<p class="klein">${w}</p>` : h`<button class="knop" data-doe="plus" data-id="${id}" data-sluit>Kies dit product</button>`)); },
+    toonpakket: () => toonDialoog(h`<div id="inpakket" class="pakket los">${inhoud()}</div>`),
+    dicht: () => doorgeven(el, d, mand, bewaar, api),
+  } };
 }
 
-function sluiten(el, d, mand, bewaar) {
+function doorgeven(el, d, mand, bewaar, api) {
   const over = mand.budget - mand.uit, leeg = !mand.items().length;
-  if (leeg && !d.magDoneren) return meld('Je doos is nog leeg. Kies eerst iets uit.');
-  const thuis = d.levering !== 'bedrijf';
-  toonDialoog(h`<form id="sluitform"><h2 id="dialoogtitel">${leeg ? 'Alles weggeven?' : 'Doos dichtdoen'}</h2>
-    ${!leeg && d.levering === 'keuze' && h`<fieldset><legend>Waar mag je doos heen?</legend><label class="keus"><input type="radio" name="levering" value="bedrijf" checked><span><b>Naar het werk</b>${d.bedrijfsadres}</span></label><label class="keus"><input type="radio" name="levering" value="thuis"><span><b>Naar huis</b>Je werkgever ziet je adres niet.</span></label></fieldset>`}
-    ${!leeg && thuis && h`<div id="adres" ${d.levering === 'keuze' ? h`hidden` : ''}><div class="veld"><label for="straat">Straat en huisnummer</label><input id="straat" name="straat" autocomplete="street-address" required></div>
+  if (leeg && !d.magDoneren) return meld('Je pakket is nog leeg. Kies eerst iets uit.');
+  const werk = d.adressen.length > 1 ? h`<div class="veld" id="vestiging"><label for="vest">Welke locatie?</label><select id="vest" name="vestiging">${d.adressen.map((a) => h`<option ${a === d.vestiging ? h`selected` : ''}>${a}</option>`)}</select></div>` : '';
+  toonDialoog(h`<form id="sluitform"><h2 id="dialoogtitel">${leeg ? 'Alles weggeven?' : 'Keuze doorgeven'}</h2>
+    ${!leeg && d.levering === 'keuze' && h`<fieldset><legend>Waar mag je pakket heen?</legend><label class="keus"><input type="radio" name="levering" value="bedrijf" checked><span><b>Naar het werk</b>${d.adressen.length > 1 ? 'Kies hieronder de locatie.' : d.adressen[0]}</span></label><label class="keus"><input type="radio" name="levering" value="thuis"><span><b>Naar huis</b>Je werkgever ziet je adres niet.</span></label></fieldset>`}
+    ${!leeg && d.levering !== 'thuis' && werk}
+    ${!leeg && d.levering !== 'bedrijf' && h`<div id="adres"><div class="veld"><label for="straat">Straat en huisnummer</label><input id="straat" name="straat" autocomplete="street-address" required></div>
       <div class="twee"><div class="veld"><label for="postcode">Postcode</label><input id="postcode" name="postcode" autocomplete="postal-code" pattern="\\s*[1-9][0-9]{3}\\s?[A-Za-z]{2}\\s*" data-uitleg="Vul een postcode in, zoals 1234 AB." required></div><div class="veld"><label for="plaats">Plaats</label><input id="plaats" name="plaats" autocomplete="address-level2" required></div></div></div>`}
-    ${over > 0 && d.magDoneren && h`<label class="keus"><input type="checkbox" name="doneer" ${leeg ? h`checked` : ''}><span><b>Geef mijn laatste ${meer(over, 'munt', 'munten')} weg</b>Je werkgever schenkt dit bedrag aan de voedselbank.</span></label>`}
-    <p class="klein">Je kunt je doos nog openen en wijzigen tot en met ${datum(d.deadline)}.</p><button class="knop groot" type="submit">${leeg ? 'Munten weggeven' : 'Strik erom'}</button></form>`);
+    ${over > 0 && d.magDoneren && h`<label class="keus"><input type="checkbox" name="doneer" ${leeg ? h`checked` : ''}><span><b>Geef de laatste ${prijs(over, d.eenheid)} weg</b>Je werkgever schenkt dit bedrag aan de voedselbank.</span></label>`}
+    <p class="klein">Wijzigen kan tot en met ${datum(d.deadline)}.</p><button class="knop breed" type="submit">${leeg ? 'Budget weggeven' : 'Keuze doorgeven'}</button></form>`);
   const form = $('#sluitform'), adres = $('#adres');
-  const wissel = () => { if (!adres) return; const aan = d.levering === 'thuis' || form.levering?.value === 'thuis'; adres.hidden = !aan; $$('input', adres).forEach((i) => { i.disabled = !aan; }); };
+  const wissel = () => { const thuis = d.levering === 'thuis' || form.levering?.value === 'thuis'; if (adres) { adres.hidden = !thuis; $$('input', adres).forEach((i) => { i.disabled = !thuis; }); } if ($('#vestiging')) $('#vestiging').hidden = thuis; };
   form.addEventListener('change', wissel); wissel();
   formulier(form, async (v) => {
     await bewaar();
-    const n = await api('doos.sluiten', { items: mand.items(), levering: v.levering ?? 'bedrijf', doneer: v.doneer, adres: { straat: v.straat, postcode: v.postcode, plaats: v.plaats } });
-    sluitDialoog(); toonDicht(el, n, true); scrollTo(0, 0);
+    const n = await api('doos.sluiten', { items: mand.items(), levering: v.levering ?? 'bedrijf', vestiging: v.vestiging, doneer: v.doneer, adres: { straat: v.straat, postcode: v.postcode, plaats: v.plaats } });
+    sluitDialoog(); dispatchEvent(new CustomEvent('zicht', { detail: toonKlaar(el, n, api) })); scrollTo(0, 0);
   });
 }
 
-function toonDicht(el, d, net) {
-  const map = new Map(d.producten.map((p) => [p.id, p])), leeg = !d.items.length;
-  const kop = !d.open && d.status !== 'klaar' ? 'De keuzetijd is voorbij' : leeg ? 'Dank je wel, namens de voedselbank' : d.automatisch ? 'We hebben een doos voor je gevuld' : d.pak === 'verzonden' ? 'Je doos is onderweg' : 'Je doos is dicht';
-  const waar = d.gekozenLevering === 'thuis' ? `je huisadres in ${d.plaats}` : d.bedrijfsadres;
-  zet(el, h`<section class="dicht ${net ? 'net' : ''}"><div>${doosBeeld(d.items, map, { naam: d.naam.split(' ')[0], dicht: true })}</div><div><h1>${kop}</h1>
-    <p>${d.status !== 'klaar' ? 'Je hebt geen keuze doorgegeven. Vraag je werkgever wat er nu gebeurt.' : leeg ? 'Al je munten gaan naar het goede doel.' : h`Hij gaat naar ${waar}. ${d.open && `Tot en met ${datum(d.deadline)} kun je nog wijzigen.`}`}</p>
-    <ul class="lijst">${d.items.map((i) => h`<li><span>${i.aantal > 1 && h`${i.aantal}× `}${map.get(i.id)?.naam ?? i.id}</span>${munten(i.aantal * i.munten)}</li>`)}</ul>
-    ${d.doneer && h`<p>Je hebt ook ${meer(d.budget - d.items.reduce((n, i) => n + i.aantal * i.munten, 0), 'munt', 'munten')} weggegeven.</p>`}
-    ${d.open && h`<button class="knop tweede" data-doe="heropen">Doos weer openen</button>`}</div></section>`);
-  const doe = { async heropen() { await api('doos.openen'); dispatchEvent(new HashChangeEvent('hashchange')); } };
-  if (net) dispatchEvent(new CustomEvent('zicht', { detail: { doe } }));
-  return { doe };
+function toonKlaar(el, d, api) {
+  const map = new Map(d.producten.map((p) => [p.id, p])), leeg = !d.items.length, klaar = d.status === 'klaar';
+  const kop = d.wacht ? 'Je kunt bijna kiezen' : !klaar ? 'De keuzetijd is voorbij' : leeg ? 'Bedankt voor je gift' : d.automatisch ? 'We hebben een pakket voor je gekozen' : d.pak === 'verzonden' ? 'Je pakket is onderweg' : 'Je keuze is doorgegeven';
+  const uitleg = d.wacht ? `Vanaf ${datum(d.start)} kun je hier ${prijs(d.budget, d.eenheid)} besteden.` : !klaar ? 'Je hebt geen keuze doorgegeven. Vraag je werkgever wat er nu gebeurt.' : leeg ? 'Je hele budget gaat naar de voedselbank.'
+    : `We bezorgen uiterlijk ${datum(d.bezorgd)} ${d.gekozenLevering === 'thuis' ? `bij je thuis in ${d.plaats}` : `op ${d.vestiging}`}.`;
+  const over = d.budget - d.items.reduce((n, i) => n + i.aantal * i.munten, 0);
+  zet(el, h`<section class="blad smal">${afzender(d)}<h1>${kop}</h1><p>${uitleg}</p>${tijdlijn(d)}
+    ${!leeg && h`<ul class="regels groot">${d.items.map((i) => regel({ ...(map.get(i.id) ?? { id: i.id, merk: '', naam: 'Product niet meer in het assortiment' }), munten: i.munten }, i.aantal, d, ''))}</ul>`}
+    ${klaar && d.doneer && !leeg && h`<p>Je gaf ook ${prijs(over, d.eenheid)} aan de voedselbank.</p>`}
+    ${d.open && klaar && h`<div class="rij"><button class="knop tweede" data-doe="heropen">Keuze wijzigen</button><span class="klein">Kan tot en met ${datum(d.deadline)}.</span></div>`}
+    ${!d.account && h`<div class="tip"><div><b>Bewaar je pakket in een persoonlijk account</b><p>Dan kan alleen jij erbij, ook als iemand anders je link heeft.</p></div><a class="knop tweede" href="#persoonlijk">Account maken</a></div>`}</section>`);
+  return { doe: { async heropen() { await api('doos.openen'); dispatchEvent(new HashChangeEvent('hashchange')); } } };
+}
+
+export async function toonPakketten(el, ik) {
+  const l = await roep('pakketten');
+  zet(el, h`<section class="blad smal"><h1>Dag ${ik.naam.split(' ')[0]}</h1>${l.length ? h`<ul class="acties">${l.map((p) => h`<li><a href="#pakket-${p.id}"><span><b>${p.bedrijf}</b><small>${p.actie}</small></span><span><b>${prijs(p.budget, p.eenheid)}</b><small>Kiezen tot en met ${datum(p.deadline, true)}</small></span><span class="vlag ${p.status === 'klaar' ? 'afgerond' : 'open'}">${p.pak === 'verzonden' ? 'Verzonden' : p.status === 'klaar' ? 'Doorgegeven' : 'Nog kiezen'}</span></a></li>`)}</ul>` : h`<p>Je hebt nog geen pakket. Voeg er een toe met de code van je werkgever.</p>`}
+    <form id="erbij" class="inlijn"><div class="veld"><label for="code">Pakket toevoegen</label><input id="code" name="code" placeholder="Code van acht tekens" autocomplete="off" maxlength="12" required></div><button class="knop" type="submit">Toevoegen</button></form>
+    <p><button class="link" data-doe="wegaccount">Account verwijderen</button></p></section>`);
+  formulier($('#erbij'), async (v) => { const r = await roep('code', { code: v.code }); location.hash = `#pakket-${r.pakket}`; });
 }

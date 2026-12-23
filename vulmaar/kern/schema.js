@@ -5,21 +5,21 @@ CREATE TABLE IF NOT EXISTS bedrijven (
   aangemaakt TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS accounts (
-  id INTEGER PRIMARY KEY, rol TEXT NOT NULL CHECK (rol IN ('bedrijf','beheer')),
-  email TEXT NOT NULL UNIQUE, wachtwoord TEXT NOT NULL, bedrijf_id INTEGER REFERENCES bedrijven(id)
+  id INTEGER PRIMARY KEY, rol TEXT NOT NULL CHECK (rol IN ('bedrijf','beheer','persoon')),
+  email TEXT NOT NULL UNIQUE, wachtwoord TEXT NOT NULL, naam TEXT NOT NULL DEFAULT '', bedrijf_id INTEGER REFERENCES bedrijven(id)
 );
 CREATE TABLE IF NOT EXISTS sessies (
   sleutel TEXT PRIMARY KEY, rol TEXT NOT NULL, ref INTEGER NOT NULL, verloopt INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS producten (
-  id TEXT PRIMARY KEY, naam TEXT NOT NULL, categorie TEXT NOT NULL, omschrijving TEXT NOT NULL,
+  id TEXT PRIMARY KEY, merk TEXT NOT NULL DEFAULT '', naam TEXT NOT NULL, categorie TEXT NOT NULL, omschrijving TEXT NOT NULL,
   munten INTEGER NOT NULL CHECK (munten > 0), inkoop INTEGER NOT NULL CHECK (inkoop >= 0),
-  btw INTEGER NOT NULL CHECK (btw IN (9,21)), ruimte INTEGER NOT NULL CHECK (ruimte > 0),
+  btw INTEGER NOT NULL CHECK (btw IN (0,9,21)), ruimte INTEGER NOT NULL CHECK (ruimte > 0),
   leverancier TEXT NOT NULL, eenheid INTEGER NOT NULL DEFAULT 1 CHECK (eenheid > 0),
   plank INTEGER NOT NULL DEFAULT 0 CHECK (plank >= 0), maximaal INTEGER,
   allergenen TEXT NOT NULL DEFAULT '', ingredienten TEXT NOT NULL DEFAULT '', labels TEXT NOT NULL DEFAULT '',
   standaard INTEGER NOT NULL DEFAULT 0, actief INTEGER NOT NULL DEFAULT 1,
-  tekening TEXT NOT NULL, volgorde INTEGER NOT NULL DEFAULT 0
+  gecontroleerd INTEGER NOT NULL DEFAULT 0, volgorde INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS acties (
   id INTEGER PRIMARY KEY, bedrijf_id INTEGER NOT NULL REFERENCES bedrijven(id),
@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS acties (
   boodschap TEXT NOT NULL DEFAULT '', doneren INTEGER NOT NULL DEFAULT 0,
   geen_keuze TEXT NOT NULL DEFAULT 'standaard' CHECK (geen_keuze IN ('standaard','niets')),
   inpak INTEGER NOT NULL, thuis INTEGER NOT NULL,
+  start TEXT NOT NULL, bezorgd TEXT NOT NULL, herinner INTEGER NOT NULL DEFAULT 0, herinnerd INTEGER NOT NULL DEFAULT 0,
+  eenheid TEXT NOT NULL DEFAULT 'punten', soorten TEXT NOT NULL DEFAULT '', kleur TEXT NOT NULL DEFAULT 'groen', logo TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'concept'
     CHECK (status IN ('concept','ingediend','open','gesloten','ingekocht','afgerond')),
   aangemaakt TEXT NOT NULL
@@ -35,6 +37,7 @@ CREATE TABLE IF NOT EXISTS acties (
 CREATE TABLE IF NOT EXISTS medewerkers (
   id INTEGER PRIMARY KEY, actie_id INTEGER NOT NULL REFERENCES acties(id) ON DELETE CASCADE,
   naam TEXT NOT NULL, email TEXT NOT NULL DEFAULT '', code TEXT NOT NULL UNIQUE,
+  budget INTEGER, account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL, genodigd INTEGER NOT NULL DEFAULT 0, vestiging TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'uitgenodigd' CHECK (status IN ('uitgenodigd','bezig','klaar')),
   automatisch INTEGER NOT NULL DEFAULT 0,
   levering TEXT NOT NULL DEFAULT 'bedrijf' CHECK (levering IN ('bedrijf','thuis')), adres TEXT NOT NULL DEFAULT '',

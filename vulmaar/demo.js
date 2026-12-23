@@ -20,7 +20,7 @@ globalThis.VULMAAR_DEMO = {
   },
   balk({ api, binnen }) {
     const b = document.createElement('div'); b.className = 'demobalk';
-    b.innerHTML = '<span>Demo met verzonnen gegevens. Bekijk als:</span><button data-r="m">medewerker</button><button data-r="bedrijf">werkgever</button><button data-r="beheer">magazijn</button>';
+    b.innerHTML = '<span>Demo met voorbeeldgegevens. Bekijk als</span><button data-r="m">medewerker</button><button data-r="bedrijf">werkgever</button><button data-r="beheer">magazijn</button>';
     b.onclick = async (e) => {
       const r = e.target.dataset.r; if (!r) return;
       const [email, wachtwoord] = VOORBEELD[r] ?? [];

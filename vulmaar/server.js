@@ -25,7 +25,7 @@ const klopt = (ww, h) => {
 };
 export const nodeCtx = (pad, extra = {}) => ({ db: opslag(pad), hash, klopt, sleutel: (t) => createHash('sha256').update(t).digest('hex'), ...extra });
 
-const SOORT = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml' };
+const SOORT = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
 const KOP = {
   'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Strict-Transport-Security': 'max-age=31536000',
@@ -39,7 +39,7 @@ export function maakServer(dienst, { veilig = false, achterProxy = false } = {})
 
   const tellers = new Map();
   const teVaak = (ip, naam) => {
-    const max = { code: 20, inloggen: 10, registreren: 5, aanvraag: 5 }[naam];
+    const max = { code: 20, inloggen: 10, registreren: 5, 'registreren.persoon': 10, aanvraag: 5 }[naam];
     if (!max) return false;
     const k = `${ip}|${naam}`, t = Date.now(), r = tellers.get(k);
     if (!r || r.tot < t) { tellers.set(k, { n: 1, tot: t + 15 * 6e4 }); return false; }
@@ -55,7 +55,7 @@ export function maakServer(dienst, { veilig = false, achterProxy = false } = {})
     if (!pad.startsWith('/api/')) {
       const b = bestanden.get(pad);
       if (!b || !['GET', 'HEAD'].includes(req.method)) return stuur(404, 'Niet gevonden', { 'Content-Type': 'text/plain' });
-      return stuur(200, req.method === 'HEAD' ? '' : b, { 'Content-Type': SOORT[extname(pad)] ?? SOORT['.html'], 'Cache-Control': extname(pad) === '.woff2' ? 'max-age=31536000' : 'no-cache' });
+      return stuur(200, req.method === 'HEAD' ? '' : b, { 'Content-Type': SOORT[extname(pad)] ?? SOORT['.html'], 'Cache-Control': ['.woff2', '.webp'].includes(extname(pad)) ? 'max-age=31536000' : 'no-cache' });
     }
     if (pad === '/api/gezond') return json(200, { ok: true });
     // Alleen JSON van onze eigen pagina: een formulier op een andere site komt hier niet doorheen.
@@ -108,7 +108,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (e.VOORBEELD && !dienst.heeftBeheerder()) console.log(`Voorbeeld gevuld. Medewerker: ${adres}/#c-${vulVoorbeeld(dienst).code}\nBedrijf: ${VOORBEELD.bedrijf.join(' / ')}\nMagazijn: ${VOORBEELD.beheer.join(' / ')}`);
   if (e.BEHEER_EMAIL && e.BEHEER_WACHTWOORD) dienst.maakBeheerder(e.BEHEER_EMAIL, e.BEHEER_WACHTWOORD);
   else if (!dienst.heeftBeheerder()) console.warn('Er is nog geen beheerder. Zet BEHEER_EMAIL en BEHEER_WACHTWOORD.');
-  const taken = () => { try { dienst.sluitVerlopen(); dienst.ruimOp(); } catch (x) { console.error(x); } };
+  const taken = () => { try { dienst.sluitVerlopen(); dienst.dagelijks(); dienst.ruimOp(); } catch (x) { console.error(x); } };
   taken(); setInterval(taken, 6e5);
   if (e.RESEND_API_KEY && e.MAIL_VAN) {
     let bezig = false;
