@@ -33,6 +33,7 @@ export function meld(t, soort = '') {
 }
 export const euro = (ct, cijfers = 2) => new Intl.NumberFormat('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: cijfers, maximumFractionDigits: cijfers }).format(ct / 100);
 export const datum = (d, kort) => new Intl.DateTimeFormat('nl-NL', kort ? { day: 'numeric', month: 'short', timeZone: 'UTC' } : { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(d.slice(0, 10) + 'T12:00:00Z'));
+export const voluit = (d) => new Intl.DateTimeFormat('nl-NL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(d.slice(0, 10) + 'T12:00:00Z'));
 export const meer = (n, een, veel) => `${n} ${n === 1 ? een : veel}`;
 export const velden = (f) => { const d = Object.fromEntries(new FormData(f)); $$('input[type=checkbox]', f).forEach((c) => { if ('lijst' in c.dataset) { d[c.name] = $$(`[name="${c.name}"]:checked`, f).map((x) => x.value); } else d[c.name] = c.checked; }); return d; };
 
@@ -40,7 +41,7 @@ export const velden = (f) => { const d = Object.fromEntries(new FormData(f)); $$
 export function formulier(f, doe) {
   f.noValidate = true;
   const toon = (v) => { const p = v.closest('.veld'); if (!p) return; $('.fout', p)?.remove(); v.removeAttribute('aria-invalid');
-    if (!v.validity.valid) { v.setAttribute('aria-invalid', 'true'); p.insertAdjacentHTML('beforeend', h`<small class="fout">${v.validity.valueMissing ? 'Dit veld is nog leeg.' : v.dataset.uitleg ?? v.validationMessage}</small>`); } };
+    if (!v.validity.valid) { v.setAttribute('aria-invalid', 'true'); p.insertAdjacentHTML('beforeend', h`<small class="fout">${v.validity.valueMissing && v.type !== 'checkbox' ? 'Dit veld is nog leeg.' : v.dataset.uitleg ?? v.validationMessage}</small>`); } };
   const alle = () => $$('input,select,textarea', f).filter((v) => v.willValidate);
   f.addEventListener('focusout', (e) => { if (e.target.willValidate && e.target.value) toon(e.target); });
   f.addEventListener('input', (e) => { const p = e.target.closest('.veld'); $('.fout', p ?? f)?.remove(); e.target.removeAttribute('aria-invalid'); });
@@ -60,4 +61,15 @@ export const prijs = (n, eenheid = 'punten') => eenheid === 'euro' ? `€ ${n}` 
 // De vier momenten van een actie op één lijn.
 export const tijdlijn = (d, klas = '') => { const nu = new Intl.DateTimeFormat('sv-SE').format(new Date());
   return h`<ol class="tijdlijn ${klas}">${[['Kiezen vanaf', d.start], ['Kiezen tot en met', d.deadline], ['Uiterlijk bezorgd', d.bezorgd]].map(([t, x]) => h`<li class="${x && x <= nu ? 'geweest' : ''}"><span>${t}</span><b>${x ? datum(x, true) : 'Kies een datum'}</b></li>`)}</ol>`; };
-export async function kopieer(t, klaar) { try { await navigator.clipboard.writeText(t); meld(klaar); } catch { meld('Kopiëren lukt niet in deze browser.', 'mis'); } }
+// Mag de pagina niet bij het klembord, dan staat de tekst klaar om zelf te kopiëren.
+export async function kopieer(t, klaar) {
+  try { await navigator.clipboard.writeText(t); meld(klaar); }
+  catch { (await import('./dialoog.js')).toonDialoog(h`<h2 id="dialoogtitel">Kopieer deze tekst</h2><div class="veld"><label for="kopie">Selecteer alles en kopieer</label><textarea id="kopie" rows="8" readonly>${t}</textarea></div>`); $('#kopie').select(); }
+}
+/** Maakt een gekozen foto of logo klein genoeg om te bewaren. vierkant snijdt de randen af. */
+export async function verklein(bestand, breed, hoog, vierkant) {
+  const b = await createImageBitmap(bestand), c = document.createElement('canvas'), x = c.getContext('2d');
+  if (vierkant) { const s = Math.min(b.width, b.height); c.width = breed; c.height = hoog; x.drawImage(b, (b.width - s) / 2, (b.height - s) / 2, s, s, 0, 0, breed, hoog); return c.toDataURL('image/jpeg', .82); }
+  const s = Math.min(1, breed / b.width, hoog / b.height); c.width = Math.max(1, Math.round(b.width * s)); c.height = Math.max(1, Math.round(b.height * s)); x.drawImage(b, 0, 0, c.width, c.height);
+  return c.toDataURL('image/png');
+}

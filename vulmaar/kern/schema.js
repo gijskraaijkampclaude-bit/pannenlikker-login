@@ -63,12 +63,24 @@ CREATE TABLE IF NOT EXISTS berichten (
   soort TEXT NOT NULL CHECK (soort IN ('bedankt','probleem')), tekst TEXT NOT NULL,
   afgehandeld INTEGER NOT NULL DEFAULT 0, aangemaakt TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS instellingen (sleutel TEXT PRIMARY KEY, waarde TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS fotos (product_id TEXT PRIMARY KEY REFERENCES producten(id) ON DELETE CASCADE, data TEXT NOT NULL);
+-- Een factuur is een momentopname: wat erin staat, verandert nooit meer. Herstellen gaat met een creditnota.
+CREATE TABLE IF NOT EXISTS facturen (
+  id INTEGER PRIMARY KEY, nummer TEXT NOT NULL UNIQUE, soort TEXT NOT NULL CHECK (soort IN ('factuur','credit')),
+  actie_id INTEGER NOT NULL REFERENCES acties(id), bedrijf_id INTEGER NOT NULL REFERENCES bedrijven(id),
+  van INTEGER REFERENCES facturen(id), datum TEXT NOT NULL, vervalt TEXT NOT NULL,
+  ex INTEGER NOT NULL, incl INTEGER NOT NULL, inhoud TEXT NOT NULL, betaald TEXT
+);
 CREATE TABLE IF NOT EXISTS wensen (tekst TEXT PRIMARY KEY, aantal INTEGER NOT NULL DEFAULT 1, laatst TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS herstel (sleutel TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, verloopt INTEGER NOT NULL);
 `;
 // Kolommen van later datum. Ontbreken ze in een bestaande database, dan komen ze er bij het opstarten bij.
 export const EXTRA = {
-  producten: { groep: "TEXT NOT NULL DEFAULT ''", van: 'INTEGER NOT NULL DEFAULT 0', tot: 'INTEGER NOT NULL DEFAULT 99', interesse: "TEXT NOT NULL DEFAULT ''", zoek: "TEXT NOT NULL DEFAULT ''", vraag: "TEXT NOT NULL DEFAULT ''" },
+  producten: { groep: "TEXT NOT NULL DEFAULT ''", van: 'INTEGER NOT NULL DEFAULT 0', tot: 'INTEGER NOT NULL DEFAULT 99', interesse: "TEXT NOT NULL DEFAULT ''", zoek: "TEXT NOT NULL DEFAULT ''", vraag: "TEXT NOT NULL DEFAULT ''",
+    opties: "TEXT NOT NULL DEFAULT ''", inhoud: "TEXT NOT NULL DEFAULT ''", voeding: "TEXT NOT NULL DEFAULT ''", bewaren: "TEXT NOT NULL DEFAULT ''", fabrikant: "TEXT NOT NULL DEFAULT ''", waarschuwing: "TEXT NOT NULL DEFAULT ''", foto_v: 'INTEGER NOT NULL DEFAULT 0' },
+  bedrijven: { adres: "TEXT NOT NULL DEFAULT ''", postcode: "TEXT NOT NULL DEFAULT ''", plaats: "TEXT NOT NULL DEFAULT ''", btw_id: "TEXT NOT NULL DEFAULT ''", factuur_email: "TEXT NOT NULL DEFAULT ''", telefoon: "TEXT NOT NULL DEFAULT ''" },
+  acties: { offerte_op: 'TEXT', offerte: "TEXT NOT NULL DEFAULT ''", akkoord: "TEXT NOT NULL DEFAULT ''", inkoopnummer: "TEXT NOT NULL DEFAULT ''" },
   keuzes: { opmerking: "TEXT NOT NULL DEFAULT ''" },
 };
 // Oude soorten in een lopende actie, met de soorten waarin die producten nu staan.

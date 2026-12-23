@@ -1,8 +1,9 @@
-import { h, $, $$, api, prijs, meld, zet, meer } from './hulp.js';
+import { h, $, $$, api, prijs, meld, zet, meer, DEMO } from './hulp.js';
 import { maakZoeker, rangschik, past as opLeeftijd, LEEFTIJDEN, antwoord, verwant, stelSamen } from './zoek.js';
 import { toonDialoog, sluitDialoog } from './dialoog.js';
 
-export const foto = (p, groot) => h`<span class="foto"><img src="foto/${p.id}.webp" alt="" width="480" height="480" ${groot ? '' : h`loading="lazy"`} decoding="async"></span>`;
+const bron = (p) => !p.foto_v ? `foto/${p.id}.webp` : DEMO ? DEMO.foto(p.id) : `eigenfoto/${p.id}?${p.foto_v}`;
+export const foto = (p, groot) => h`<span class="foto"><img src="${bron(p)}" alt="" width="480" height="480" ${groot ? '' : h`loading="lazy"`} decoding="async"></span>`;
 const LABEL = { vegan: 'Vegan', vegetarisch: 'Vegetarisch', glutenvrij: 'Glutenvrij', 'zonder noten': 'Zonder noten', halal: 'Halal' };
 export const INTERESSES = { koken: 'Koken en bakken', borrel: 'Lekker eten', koffie: 'Koffie en thee', spel: 'Spelletjes', tech: 'Gadgets', muziek: 'Muziek, film en gamen', lezen: 'Lezen en schrijven', creatief: 'Creatief', sport: 'Sporten', buiten: 'Buiten en reizen', tuin: 'Tuin en planten', klus: 'Klussen', rust: 'Ontspannen', huis: 'Huis en inrichting', dier: 'Huisdieren' };
 const labels = (p) => p.labels ? p.labels.split(',') : [], merknaam = (p) => p.merk === 'Ongemerkt' ? 'Zonder merk' : p.merk;
@@ -25,9 +26,13 @@ export const stapper = (p, n, kan) => p.over === 0 && !n ? h`<span class="op">Ui
   ? h`<span class="stapper"><button data-doe="min" data-id="${p.id}" data-f="m-${p.id}" aria-label="Eén minder: ${p.merk} ${p.naam}">−</button><b aria-live="polite">${n}</b><button data-doe="plus" data-id="${p.id}" data-f="p-${p.id}" aria-disabled="${!kan}" aria-label="Nog een: ${p.merk} ${p.naam}">+</button></span>`
   : h`<button class="kies" data-doe="plus" data-id="${p.id}" data-f="p-${p.id}" aria-disabled="${!kan}" aria-label="Kies ${p.merk} ${p.naam}">Kies</button>`;
 
-const ETEN = ['Chocolade en zoet', 'Borrel en hartig', 'Koffie en thee', 'Drinken zonder alcohol', 'Koken'];
+export const ETEN = ['Chocolade en zoet', 'Borrel en hartig', 'Koffie en thee', 'Drinken zonder alcohol', 'Koken'];
+const ETIKET = [['inhoud', 'Inhoud'], ['ingredienten', 'Ingrediënten'], ['allergenen', 'Allergenen'], ['voeding', 'Voedingswaarde per 100 g of ml'], ['bewaren', 'Bewaren']];
+// Wat we niet zeker weten, zeggen we erbij. Zolang het etiket niet is nagekeken, vullen we niets in.
+const etiket = (p) => { const eten = ETEN.includes(p.categorie), bekend = [...(eten ? ETIKET : []), ['waarschuwing', 'Waarschuwing'], ['fabrikant', 'Fabrikant of importeur']].filter(([k]) => p[k]), kind = p.van < 14 && !eten && p.categorie !== 'Cadeaukaarten en uitjes' || p.categorie === 'Speelgoed';
+  return h`${bekend.map(([k, t]) => h`<dt>${t}</dt><dd>${p[k]}</dd>`)}${!p.gecontroleerd && p.categorie !== 'Cadeaukaarten en uitjes' && h`<dt>Etiket</dt><dd>${eten ? 'Ingrediënten, allergenen en fabrikant zijn nog niet bevestigd. Heb je een allergie? Wacht op de gecontroleerde gegevens en lees de verpakking.' : `De gegevens van de fabrikant${kind ? ' en de waarschuwingen voor kinderen' : ''} zijn nog niet bevestigd.`}</dd>`}`; };
 export const productInfo = (p, eenheid, knop = '', alle = []) => h`<div class="info">${foto(p, true)}<div><p class="merk">${merknaam(p)}</p><h2 id="dialoogtitel">${p.naam}</h2><p>${p.omschrijving}</p><p class="prijs">${prijs(p.munten, eenheid)}</p><div class="rij">${knop}${hartje(p)}</div>
-  <dl><dt>Leeftijd</dt><dd>${jaren([p.van, p.tot])}${p.van < 18 && !ETEN.includes(p.categorie) && '. Dit is een richtlijn, kijk op de verpakking.'}</dd>${ETEN.includes(p.categorie) && h`<dt>Allergenen</dt><dd>${p.allergenen || 'Nog niet bevestigd. Heb je een allergie? Kijk altijd op de verpakking.'}</dd>`}${p.labels && h`<dt>Geschikt voor</dt><dd>${labels(p).map((l) => LABEL[l] ?? l).join(', ')}</dd>`}${p.over !== null && h`<dt>Nog beschikbaar</dt><dd>${p.over}</dd>`}${p.vraag && h`<dt>Bij het doorgeven vragen we</dt><dd>${p.vraag}</dd>`}</dl>
+  <dl><dt>Leeftijd</dt><dd>${jaren([p.van, p.tot])}${p.van < 18 && !ETEN.includes(p.categorie) && '. Dit is een richtlijn, kijk op de verpakking.'}</dd>${etiket(p)}${p.labels && h`<dt>Geschikt voor</dt><dd>${labels(p).map((l) => LABEL[l] ?? l).join(', ')}</dd>`}${p.over !== null && h`<dt>Nog beschikbaar</dt><dd>${p.over}</dd>`}${p.vraag && h`<dt>Bij het doorgeven vragen we</dt><dd>${p.vraag}${p.opties && ` ${p.opties.split('|').join(', ')}`}</dd>`}</dl>
   <p class="klein">De foto laat het soort product zien. Merk, kleur en verpakking kunnen anders zijn.</p></div></div>
   ${alle.length > 1 && h`<h3>Past hierbij</h3><ul class="verwant">${verwant(p, alle).map((x) => h`<li><button class="bekijk" data-doe="bekijk" data-id="${x.id}">${foto(x)}<span class="naam">${x.naam}</span><small>${prijs(x.munten, eenheid)}</small></button></li>`)}</ul>`}`;
 

@@ -3,11 +3,17 @@ import { CATEGORIEEN } from './producten.js';
 export const VOORBEELD = { bedrijf: ['hr@voorbeeld.nl', 'kerst-voorbeeld'], beheer: ['magazijn@voorbeeld.nl', 'kerst-voorbeeld'] };
 const NAMEN = ['Sanne Vos','Youssef Amrani','Lotte Bakker','Daan Visser','Fatima El Idrissi','Bram de Wit','Noor Jansen','Kees Mulder','Aylin Demir','Tim Smit','Iris Dekker','Ravi Baldew'];
 
+// Herkenbaar verzonnen: deze bank, dit KVK-nummer en dit btw-id bestaan niet.
+export const VOORBEELD_GEGEVENS = { naam: 'Vulmaar (voorbeeld)', adres: 'Voorbeeldweg 1', postcode: '1234 AB', plaats: 'Voorbeeldstad', kvk: '00000000', btw_id: 'NL000000000B00', iban: 'NL60VOOR0000000001', email: 'info@voorbeeld.nl', telefoon: '000 000 00 00', termijn: 14, meldmail: 'magazijn@voorbeeld.nl', gecontroleerd: false };
+const KLANT = { naam: 'Van Dalen Installatie', contact: 'Marit van Dalen', kvk: '12345678', adres: 'Handelskade 12', postcode: '1234 AB', plaats: 'Voorbeeldstad', btw_id: 'NL000000001B00', factuur_email: '', telefoon: '' };
+
 export function vulVoorbeeld(dienst) {
   const r = (naam, sessie, invoer) => dienst.roep(naam, sessie?.token, invoer);
   dienst.maakBeheerder(...VOORBEELD.beheer);
   const beheer = r('inloggen', null, { email: VOORBEELD.beheer[0], wachtwoord: VOORBEELD.beheer[1] }).sessie;
   const hr = r('registreren', null, { bedrijf: 'Van Dalen Installatie', naam: 'Marit van Dalen', kvk: '12345678', email: VOORBEELD.bedrijf[0], wachtwoord: VOORBEELD.bedrijf[1] }).sessie;
+  r('instellingen.bewaren', beheer, VOORBEELD_GEGEVENS); r('gegevens.bewaren', hr, KLANT);
+  const akkoord = (id) => { r('offerte.sturen', beheer, { id }); r('offerte.akkoord', hr, { id, ...KLANT, tekenaar: 'Marit van Dalen', voorwaarden: true, verwerker: true, inkoopnummer: '' }); };
   const over = (dagen) => new Date(Date.parse(dienst.vandaag() + 'T12:00:00Z') + dagen * 864e5).toISOString().slice(0, 10);
   const basis = { start: dienst.vandaag(), herinner: 3, eenheid: 'punten', soorten: CATEGORIEEN, kleur: 'groen', logo: '', levering: 'keuze', adres: 'Handelskade 12, 1234 AB Voorbeeldstad\nWerkplaats Noord, Dokweg 4, 1234 CD Voorbeeldstad', doneren: true, geen_keuze: 'standaard' };
   const mk = (extra, namen) => {
@@ -26,17 +32,18 @@ export function vulVoorbeeld(dienst) {
     ['jumbo-puzzel','cacao','stroopwafels','lotus'],['kookboek','pasta','balsamico'],['bubbels','noten','chips','uno','honing']];
 
   const zomer = mk({ naam: 'Bedankje na de verbouwing', budget: 45, deadline: over(1), bezorgd: over(16), boodschap: 'Wat een klus was dat. Bedankt!' }, NAMEN.slice(0, 10));
-  r('actie.goedkeuren', beheer, { id: zomer });
+  akkoord(zomer);
   for (let i = 0; i < 5; i++) vul(zomer, i, SETS[i].slice(0, 2), i % 2 ? 'thuis' : 'bedrijf');
   r('actie.sluiten', beheer, { id: zomer });
   r('inkoop.ontvangen', beheer, { acties: [zomer] });
+  r('factuur.maken', beheer, { id: zomer });
   const [een, twee] = dienst.codes(zomer);
   r('bedank', r('code', null, { code: een.code }).sessie, { tekst: 'Wat een goed idee om zelf te mogen kiezen. Dank jullie wel!' });
   r('bedank', r('code', null, { code: twee.code }).sessie, { tekst: 'Leuk gebaar na die drukke weken.' });
   for (const w of ['drop', 'drop', 'legpuzzel 2000 stukjes', 'elektrische deken']) r('wens', null, { tekst: w });
 
   const kerst = mk({ naam: 'Kerst bij Van Dalen', budget: 50, deadline: over(21), bezorgd: over(38), boodschap: 'Bedankt voor een mooi jaar. Zoek iets uit waar je echt wat aan hebt.' }, NAMEN);
-  r('actie.goedkeuren', beheer, { id: kerst });
+  akkoord(kerst);
   for (let i = 1; i < 7; i++) vul(kerst, i, SETS[i % 6], i % 2 ? 'thuis' : 'bedrijf');
 
   const wacht = mk({ naam: 'Welkom nieuwe collega\'s', budget: 30, deadline: over(30), bezorgd: over(50), levering: 'bedrijf' }, ['Eva Kuiper', 'Milan Bos', 'Zeynep Kaya', 'Ruben Prins', 'Fleur Willems', 'Omar Haddad', 'Lisa Post', 'Jesse Blom', 'Mila Hoekstra', 'Sem Kok']);

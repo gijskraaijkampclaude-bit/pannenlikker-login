@@ -1,7 +1,7 @@
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { randomBytes, scryptSync, timingSafeEqual, createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { dirname, extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { maakDienst, Fout } from './kern/dienst.js';
@@ -15,7 +15,14 @@ export function opslag(pad) {
   d.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000;');
   const cache = new Map();
   const st = (q) => { let s = cache.get(q); if (!s) cache.set(q, s = d.prepare(q)); return s; };
-  return { exec: (q) => d.exec(q), all: (q, p = []) => st(q).all(...p), get: (q, p = []) => st(q).get(...p), run: (q, p = []) => st(q).run(...p), sluit: () => d.close() };
+  return { exec: (q) => d.exec(q), all: (q, p = []) => st(q).all(...p), get: (q, p = []) => st(q).get(...p), run: (q, p = []) => st(q).run(...p), sluit: () => d.close(),
+    // Eén reservekopie per weekdag. De kopie van vandaag wordt elke dag één keer ververst.
+    kopie() {
+      if (pad === ':memory:') return;
+      const m = join(dirname(pad), 'reserve'), f = join(m, `vulmaar-${['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'][new Date().getDay()]}.db`); mkdirSync(m, { recursive: true });
+      try { if (Date.now() - statSync(f).mtimeMs < 72e6) return; rmSync(f); } catch { /* nog geen kopie van deze dag */ }
+      d.exec(`VACUUM INTO '${f.replaceAll("'", "''")}'`);
+    } };
 }
 const hash = (ww) => { const z = randomBytes(16); return `${z.toString('hex')}:${scryptSync(ww, z, 64).toString('hex')}`; };
 const LOOS = hash('bestaat niet'); // zodat een onbekend adres even lang duurt als een bekend adres
@@ -47,11 +54,16 @@ export function maakServer(dienst, { veilig = false, achterProxy = false } = {})
   };
   setInterval(() => { for (const [k, r] of tellers) if (r.tot < Date.now()) tellers.delete(k); }, 6e4).unref();
 
+  const bekijkFoto = (pad) => { const d = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(dienst.foto(pad.slice(11)) ?? ''); return d && [d[1], Buffer.from(d[2], 'base64')]; };
   return http.createServer((req, res) => {
     const stuur = (status, inhoud, kop = {}) => { res.writeHead(status, { ...KOP, ...kop }); res.end(inhoud); };
     const json = (status, d, kop) => stuur(status, JSON.stringify(d), { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...kop });
     const pad = req.url.split('?')[0];
 
+    if (pad.startsWith('/eigenfoto/')) { // door het magazijn geüpload, dus uit de database
+      const f = req.method === 'GET' && bekijkFoto(pad);
+      return f ? stuur(200, f[1], { 'Content-Type': f[0], 'Cache-Control': 'max-age=31536000' }) : stuur(404, 'Niet gevonden', { 'Content-Type': 'text/plain' });
+    }
     if (!pad.startsWith('/api/')) {
       const b = bestanden.get(pad);
       if (!b || !['GET', 'HEAD'].includes(req.method)) return stuur(404, 'Niet gevonden', { 'Content-Type': 'text/plain' });
@@ -104,11 +116,11 @@ async function verstuur(dienst, sleutel, afzender) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const e = process.env, poort = Number(e.PORT) || 3000, adres = (e.ADRES || `http://localhost:${poort}`).replace(/\/$/, '');
-  const dienst = maakDienst(nodeCtx(e.DATABASE || join(HIER, 'data/vulmaar.db'), { adres }));
+  const ctx = nodeCtx(e.DATABASE || join(HIER, 'data/vulmaar.db'), { adres, mailAan: !!(e.RESEND_API_KEY && e.MAIL_VAN) }), dienst = maakDienst(ctx);
   if (e.VOORBEELD && !dienst.heeftBeheerder()) console.log(`Voorbeeld gevuld. Medewerker: ${adres}/#c-${vulVoorbeeld(dienst).code}\nBedrijf: ${VOORBEELD.bedrijf.join(' / ')}\nMagazijn: ${VOORBEELD.beheer.join(' / ')}`);
   if (e.BEHEER_EMAIL && e.BEHEER_WACHTWOORD) dienst.maakBeheerder(e.BEHEER_EMAIL, e.BEHEER_WACHTWOORD);
   else if (!dienst.heeftBeheerder()) console.warn('Er is nog geen beheerder. Zet BEHEER_EMAIL en BEHEER_WACHTWOORD.');
-  const taken = () => { try { dienst.sluitVerlopen(); dienst.dagelijks(); dienst.ruimOp(); } catch (x) { console.error(x); } };
+  const taken = () => { try { dienst.sluitVerlopen(); dienst.dagelijks(); dienst.ruimOp(); ctx.db.kopie(); } catch (x) { console.error(x); } };
   taken(); setInterval(taken, 6e5);
   if (e.RESEND_API_KEY && e.MAIL_VAN) {
     let bezig = false;
