@@ -30,6 +30,10 @@ export function vulVoorbeeld(dienst) {
   for (let i = 0; i < 5; i++) vul(zomer, i, SETS[i].slice(0, 2), i % 2 ? 'thuis' : 'bedrijf');
   r('actie.sluiten', beheer, { id: zomer });
   r('inkoop.ontvangen', beheer, { acties: [zomer] });
+  const [een, twee] = dienst.codes(zomer);
+  r('bedank', r('code', null, { code: een.code }).sessie, { tekst: 'Wat een goed idee om zelf te mogen kiezen. Dank jullie wel!' });
+  r('bedank', r('code', null, { code: twee.code }).sessie, { tekst: 'Leuk gebaar na die drukke weken.' });
+  for (const w of ['drop', 'drop', 'legpuzzel 2000 stukjes', 'elektrische deken']) r('wens', null, { tekst: w });
 
   const kerst = mk({ naam: 'Kerst bij Van Dalen', budget: 50, deadline: over(21), bezorgd: over(38), boodschap: 'Bedankt voor een mooi jaar. Zoek iets uit waar je echt wat aan hebt.' }, NAMEN);
   r('actie.goedkeuren', beheer, { id: kerst });

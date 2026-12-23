@@ -39,7 +39,7 @@ export function maakServer(dienst, { veilig = false, achterProxy = false } = {})
 
   const tellers = new Map();
   const teVaak = (ip, naam) => {
-    const max = { code: 20, inloggen: 10, registreren: 5, 'registreren.persoon': 10, aanvraag: 5 }[naam];
+    const max = { code: 20, inloggen: 10, registreren: 5, 'registreren.persoon': 10, aanvraag: 5, wens: 10, 'wachtwoord.vergeten': 5, 'wachtwoord.nieuw': 10 }[naam];
     if (!max) return false;
     const k = `${ip}|${naam}`, t = Date.now(), r = tellers.get(k);
     if (!r || r.tot < t) { tellers.set(k, { n: 1, tot: t + 15 * 6e4 }); return false; }

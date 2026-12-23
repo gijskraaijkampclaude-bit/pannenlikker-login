@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Vulmaar kerstpakketten</title>
-<meta name="description" content="Geef je team een budget en laat iedereen zelf een kerstpakket samenstellen uit meer dan honderd producten. Jij bepaalt bedrag, planning en bezorging.">
+<meta name="description" content="Geef je team een budget en laat iedereen zelf een kerstpakket samenstellen uit ruim tweehonderd producten. Jij bepaalt bedrag, planning en bezorging.">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icoon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -13,6 +13,7 @@
 <body>
 <a class="sr skip" href="#app">Naar de inhoud</a>
 <header id="top"><a class="logo" href="#top" aria-label="Vulmaar, naar de homepage">Vulmaar</a>
+  <div id="kopzoek"></div>
   <nav class="menu" aria-label="Hoofdmenu"><a href="#winkel">Assortiment</a><a href="#werkwijze">Werkwijze</a><a href="#prijs">Prijs</a><a href="#vragen">Vragen</a></nav>
   <div id="account" class="account"></div></header>
 
@@ -25,7 +26,9 @@
       <p class="klein">Code van je werkgever gekregen? <a href="#code">Open je pakket</a></p></div>
     <img class="heldfoto" src="foto/held.webp" alt="" width="1400" height="1050"></section>
 
-  <section class="band" aria-labelledby="k1"><h2 id="k1">Voor ieder wat wils</h2><ul id="soorten" class="soorten"></ul></section>
+  <section class="band" aria-labelledby="k1"><h2 id="k1">Voor ieder wat wils</h2><ul id="soorten" class="soorten"></ul><div class="voorwie"><h3>Cadeau voor een leeftijd</h3><ul id="leeftijden" class="chips"></ul></div></section>
+
+  <section class="band" aria-labelledby="k3"><div class="kop"><h2 id="k3">Geen inspiratie? Begin met een idee</h2><button class="link" data-doe="hulp">Help me kiezen</button></div><ul id="ideeen" class="ideeen"></ul></section>
 
   <section class="band" aria-labelledby="k2"><div class="kop"><h2 id="k2">Een greep uit het assortiment</h2><a href="#winkel" id="alles"></a></div><ul id="etalage" class="schap vijf"></ul></section>
 
@@ -50,7 +53,7 @@
     <details><summary>Hoe zit het met allergieën en diëten?</summary><p>Bij producten die we hebben gecontroleerd, staan de allergenen van het etiket. Staat er nog niets bij, dan zeggen we dat erbij. Kijk bij een allergie altijd op de verpakking.</p></details>
     <details><summary>Waarom geen wijn?</summary><p>Bij alcohol op afstand moet de leeftijd twee keer worden gecontroleerd: bij het kiezen en aan de deur. Dat past niet bij een pakket dat ook naar het werk kan. Er zijn wel alcoholvrije bubbels en 0.0-bier.</p></details>
     <details><summary>Kan ik als werkgever zien wat iemand kiest?</summary><p>Nee. Je ziet wie klaar is en wat het in totaal kost. Wat iemand koos en waar iemand woont, laten we niet zien.</p></details>
-    <details><summary>Er is iets stuk. Wat nu?</summary><p>Laat het ons binnen zeven dagen weten met een foto. We sturen een nieuw product op.</p></details>
+    <details><summary>Er is iets stuk. Wat nu?</summary><p>Open je pakket en meld het binnen zeven dagen. We sturen een nieuw product op.</p></details>
     <details><summary>Welke gegevens bewaren jullie?</summary><p>Een naam, een e-mailadres als je dat opgeeft, en een adres als iemand thuis kiest. Adressen wissen we ongeveer twee maanden na de actie.</p></details></div></section>
 
   <section class="band vlak" id="aanvragen-form"><div class="aanvraag"><div><h2>Liever eerst een voorstel?</h2><p>Vertel ons hoeveel mensen je wilt bedanken. Je krijgt een voorstel met prijs en planning.</p></div>

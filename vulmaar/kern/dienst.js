@@ -1,5 +1,5 @@
-import { SCHEMA } from './schema.js';
-import { PRODUCTEN, CATEGORIEEN } from './producten.js';
+import { SCHEMA, EXTRA, OUDE_SOORTEN } from './schema.js';
+import { PRODUCTEN, CATEGORIEEN, THEMAS } from './producten.js';
 
 export const DOORLOOP = 14;              // dagen tussen sluiten en bezorgen: inkopen, inpakken, versturen
 export const EENHEDEN = ['punten', 'munten', 'credits', 'euro'];
@@ -55,11 +55,23 @@ export function maakDienst(ctx) {
   const vandaag = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Amsterdam' }).format(nu());
 
   db.exec(SCHEMA);
-  if (!db.get('SELECT 1 x FROM producten')) {
+  for (const [tabel, kolommen] of Object.entries(EXTRA)) {
+    const heeft = new Set(db.all(`PRAGMA table_info(${tabel})`).map((k) => k.name));
+    for (const [k, soort] of Object.entries(kolommen)) if (!heeft.has(k)) db.exec(`ALTER TABLE ${tabel} ADD COLUMN ${k} ${soort}`);
+  }
+  { // Nieuwe producten erbij. Prijs, voorraad en etiket van bestaande producten blijven zoals het magazijn ze heeft gezet.
+    const bekend = new Map(db.all('SELECT id,groep FROM producten').map((p) => [p.id, p.groep]));
+    db.exec('BEGIN');
     for (const p of PRODUCTEN) {
       const k = Object.keys(p);
-      db.run(`INSERT INTO producten (${k}) VALUES (${k.map(() => '?')})`, Object.values(p));
+      if (!bekend.has(p.id)) db.run(`INSERT INTO producten (${k}) VALUES (${k.map(() => '?')})`, Object.values(p));
+      else if (!bekend.get(p.id)) db.run('UPDATE producten SET categorie=?,groep=?,van=?,tot=?,interesse=?,zoek=?,vraag=?,volgorde=? WHERE id=?', [p.categorie, p.groep, p.van, p.tot, p.interesse, p.zoek, p.vraag, p.volgorde, p.id]);
     }
+    for (const a of db.all("SELECT id,soorten FROM acties WHERE soorten<>''")) {
+      const n = a.soorten.split('|').map((x) => OUDE_SOORTEN[x] ?? x).join('|');
+      if (n !== a.soorten) db.run('UPDATE acties SET soorten=? WHERE id=?', [n, a.id]);
+    }
+    db.exec('COMMIT');
   }
 
   const tx = (fn) => {
@@ -77,14 +89,16 @@ export function maakDienst(ctx) {
   };
 
   // --- gedeeld -------------------------------------------------------------
-  const PUBLIEK = 'id,merk,naam,categorie,omschrijving,munten,btw,allergenen,ingredienten,labels,gecontroleerd';
+  const PUBLIEK = 'id,merk,naam,categorie,groep,van,tot,interesse,zoek,vraag,omschrijving,munten,btw,allergenen,ingredienten,labels,gecontroleerd,volgorde';
+  // Hoe vaak een product in een doorgegeven pakket zat. Onder de vijf tonen we niets, zodat het nooit over één persoon gaat.
+  const populair = () => new Map(db.all("SELECT k.product_id id, COUNT(*) n FROM keuzes k JOIN medewerkers m ON m.id=k.medewerker_id WHERE m.status='klaar' AND m.automatisch=0 GROUP BY k.product_id HAVING n>=5").map((r) => [r.id, r.n]));
   // Alleen bevestigde dozen tellen mee voor een beperkte oplage.
   const over = (p, behalve = 0) => p.maximaal === null ? null : Math.max(0, p.maximaal - db.get(
     `SELECT COALESCE(SUM(k.aantal),0) n FROM keuzes k JOIN medewerkers m ON m.id=k.medewerker_id
      WHERE k.product_id=? AND m.status='klaar' AND m.id<>?`, [p.id, behalve]).n);
   const mag = (a, p) => !a.soorten || a.soorten.split('|').includes(p.categorie);
-  const assortiment = (behalve, a = { soorten: '' }) => db.all(`SELECT ${PUBLIEK},maximaal FROM producten WHERE actief=1 ORDER BY volgorde`).filter((p) => mag(a, p))
-    .map(({ maximaal, ...p }) => ({ ...p, over: over({ id: p.id, maximaal }, behalve) }));
+  const assortiment = (behalve, a = { soorten: '' }, veel = populair()) => db.all(`SELECT ${PUBLIEK},maximaal FROM producten WHERE actief=1 ORDER BY volgorde`).filter((p) => mag(a, p))
+    .map(({ maximaal, ...p }) => ({ ...p, over: over({ id: p.id, maximaal }, behalve), populair: veel.get(p.id) ?? 0 }));
 
   const actieVan = (bedrijf, id) => {
     const a = db.get('SELECT * FROM acties WHERE id=? AND bedrijf_id=?', [Number(id) || 0, bedrijf]);
@@ -122,7 +136,7 @@ export function maakDienst(ctx) {
     for (const p of db.all('SELECT * FROM producten WHERE standaard>0 AND actief=1 ORDER BY standaard').filter((x) => mag(actie, x))) {
       const rest = over(p, medewerker);
       if (p.munten <= munten && (rest === null || rest > 0)) {
-        db.run('INSERT INTO keuzes VALUES (?,?,1,?)', [medewerker, p.id, p.munten]);
+        db.run('INSERT INTO keuzes (medewerker_id,product_id,aantal,munten) VALUES (?,?,1,?)', [medewerker, p.id, p.munten]);
         munten -= p.munten;
       }
     }
@@ -161,14 +175,14 @@ export function maakDienst(ctx) {
     db.run('UPDATE medewerkers SET account_id=? WHERE id=?', [account, medewerker]);
     db.run("DELETE FROM sessies WHERE rol='medewerker' AND ref=?", [medewerker]);
   };
+  const sterk = (i) => { const ww = String(i.wachtwoord ?? ''); eis(ww.length >= 10 && ww.length <= 200, 'Kies een wachtwoord van minstens 10 tekens.'); return ww; };
   const nieuwWachtwoord = (i, email) => {
-    const ww = String(i.wachtwoord ?? '');
-    eis(ww.length >= 10 && ww.length <= 200, 'Kies een wachtwoord van minstens 10 tekens.');
+    const ww = sterk(i);
     eis(!db.get('SELECT 1 x FROM accounts WHERE email=?', [email]), 'Met dit e-mailadres is al een account gemaakt. Log in.', 409);
     return ww;
   };
   const open = {
-    assortiment: () => ({ producten: assortiment(), tarief: TARIEF, doorloop: DOORLOOP }),
+    assortiment: () => ({ producten: assortiment(), themas: THEMAS, tarief: TARIEF, doorloop: DOORLOOP }),
 
     aanvraag(_, i) {
       const r = [tekst(i.naam, 'je naam'), tekst(i.bedrijf, 'bedrijfsnaam'), mailadres(i.email),
@@ -220,6 +234,34 @@ export function maakDienst(ctx) {
       });
     },
 
+    // Er komt altijd hetzelfde antwoord, zodat niemand kan aflezen welke adressen een account hebben.
+    'wachtwoord.vergeten'(_, i) {
+      const a = db.get('SELECT id,email FROM accounts WHERE email=?', [mailadres(i.email)]);
+      if (a) {
+        const token = nieuwToken();
+        db.run('DELETE FROM herstel WHERE account_id=? OR verloopt<?', [a.id, nu()]);
+        db.run('INSERT INTO herstel VALUES (?,?,?)', [ctx.sleutel(token), a.id, nu() + 36e5]);
+        mail(a.email, 'Kies een nieuw wachtwoord', `Hallo,\n\nKies hier een nieuw wachtwoord: ${ctx.adres || ''}/#w-${token}\nDe link werkt een uur. Heb je dit niet zelf gevraagd? Dan hoef je niets te doen.\n\nVulmaar`);
+      }
+      return { ok: true };
+    },
+    'wachtwoord.nieuw'(_, i) {
+      const h = db.get('SELECT * FROM herstel WHERE sleutel=? AND verloopt>?', [ctx.sleutel(String(i.token ?? '')), nu()]);
+      eis(h, 'Deze link werkt niet meer. Vraag een nieuwe aan.', 410);
+      const ww = sterk(i), a = db.get('SELECT id,rol FROM accounts WHERE id=?', [h.account_id]);
+      return tx(() => {
+        db.run('UPDATE accounts SET wachtwoord=? WHERE id=?', [ctx.hash(ww), a.id]);
+        db.run('DELETE FROM herstel WHERE account_id=?', [a.id]);
+        db.run("DELETE FROM sessies WHERE rol<>'medewerker' AND ref=?", [a.id]);
+        return { sessie: nieuweSessie(a.rol, a.id, 14) };
+      });
+    },
+    wens(_, i) {
+      const t = tekst(i.tekst, 'wat je mist', 80).toLowerCase().replace(/\s+/g, ' ');
+      db.run('INSERT INTO wensen (tekst,laatst) VALUES (?,?) ON CONFLICT(tekst) DO UPDATE SET aantal=aantal+1, laatst=excluded.laatst', [t, stempel()]);
+      return { ok: true };
+    },
+
     ik: (s) => s ? { rol: s.rol, naam: s.naam } : { rol: null },
     uitloggen(s) { if (s) db.run('DELETE FROM sessies WHERE sleutel=?', [s.sleutel]); return { sessie: null }; },
   };
@@ -239,11 +281,12 @@ export function maakDienst(ctx) {
       eenheid: a.eenheid, kleur: a.kleur, logo: a.logo, wacht: a.status === 'open' && vandaag() < a.start, account: !!m.account_id,
       levering: a.levering, adressen: vestigingen(a), vestiging: m.vestiging || vestigingen(a)[0], magDoneren: !!a.doneren, open: magKiezen(a), status: m.status,
       automatisch: !!m.automatisch, pak: m.pak, gekozenLevering: m.levering, plaats: m.adres ? JSON.parse(m.adres).plaats : '', doneer: !!m.doneer, // straat en postcode gaan nooit terug naar het scherm
-      items: db.all('SELECT product_id id, aantal, munten FROM keuzes WHERE medewerker_id=? ORDER BY rowid', [m.id]),
-      producten: assortiment(m.id, a),
+      bedankje: db.get("SELECT tekst FROM berichten WHERE medewerker_id=? AND soort='bedankt'", [m.id])?.tekst ?? '', magMelden: m.pak === 'verzonden', gemeld: !!db.get("SELECT 1 x FROM berichten WHERE medewerker_id=? AND soort='probleem' AND afgehandeld=0", [m.id]),
+      items: db.all('SELECT product_id id, aantal, munten, opmerking FROM keuzes WHERE medewerker_id=? ORDER BY rowid', [m.id]),
+      producten: assortiment(m.id, a), themas: THEMAS,
     };
   };
-  const bewaar = (m, a, items) => {
+  const bewaar = (m, a, items, af) => {
     eis(magKiezen(a), 'Kiezen kan niet meer: deze actie is gesloten.', 409);
     eis(Array.isArray(items) && items.length <= 100, 'Deze inhoud klopt niet.');
     let munten = 0; const budget = m.budget ?? a.budget;
@@ -254,11 +297,13 @@ export function maakDienst(ctx) {
       eis(!gezien.has(p.id), 'Een product staat dubbel in je pakket.'); gezien.add(p.id);
       const n = getal(it.aantal, 'Aantal', 1, 20), rest = over(p, m.id);
       eis(rest === null || n <= rest, `Van ${p.naam} zijn er niet genoeg meer.`, 409);
-      munten += n * p.munten; rijen.push([m.id, p.id, n, p.munten]);
+      const o = tekst(it.opmerking, 'antwoord', 120, false);
+      eis(!af || !p.vraag || o, `Beantwoord nog de vraag bij ${p.naam}: ${p.vraag}`);
+      munten += n * p.munten; rijen.push([m.id, p.id, n, p.munten, p.vraag ? o : '']);
     }
     eis(munten <= budget, `Je pakket kost ${munten} ${a.eenheid} en je hebt er ${budget}.`);
     db.run('DELETE FROM keuzes WHERE medewerker_id=?', [m.id]);
-    for (const r of rijen) db.run('INSERT INTO keuzes VALUES (?,?,?,?)', r);
+    for (const r of rijen) db.run('INSERT INTO keuzes (medewerker_id,product_id,aantal,munten,opmerking) VALUES (?,?,?,?,?)', r);
   };
   const medewerker = {
     doos,
@@ -282,7 +327,7 @@ export function maakDienst(ctx) {
       }
       const doneer = i.doneer && a.doneren ? 1 : 0;
       tx(() => {
-        bewaar(m, a, i.items);
+        bewaar(m, a, i.items, true);
         eis(i.items.length || doneer, 'Je pakket is nog leeg.');
         db.run("UPDATE medewerkers SET status='klaar', levering=?, adres=?, doneer=?, vestiging=? WHERE id=?", [levering, adres, doneer, vestiging, m.id]);
         mail(m.email, 'We hebben je keuze ontvangen', `Hallo ${m.naam},\n\nJe pakket wordt uiterlijk ${netjes(a.bezorgd)} bezorgd. Wijzigen kan tot en met ${netjes(a.deadline)} via ${link(m)}\n\nVulmaar`);
@@ -293,6 +338,20 @@ export function maakDienst(ctx) {
       const { m, a } = mijn(s, i);
       eis(magKiezen(a), 'Wijzigen kan niet meer: deze actie is gesloten.', 409);
       db.run("UPDATE medewerkers SET status='bezig', adres='', doneer=0 WHERE id=?", [m.id]);
+      return doos(s, i);
+    },
+    // Een bedankje gaat naar de werkgever, een probleem naar het magazijn.
+    bedank(s, i) {
+      const { m } = mijn(s, i), t = tekst(i.tekst, 'je bericht', 400);
+      eis(m.status === 'klaar', 'Geef eerst je keuze door.', 409);
+      tx(() => { db.run("DELETE FROM berichten WHERE medewerker_id=? AND soort='bedankt'", [m.id]); db.run("INSERT INTO berichten (medewerker_id,soort,tekst,aangemaakt) VALUES (?,'bedankt',?,?)", [m.id, t, stempel()]); });
+      return doos(s, i);
+    },
+    probleem(s, i) {
+      const { m } = mijn(s, i), t = tekst(i.tekst, 'wat er mis is', 1000);
+      eis(m.pak === 'verzonden', 'Je pakket is nog niet verzonden.', 409);
+      eis(!db.get("SELECT 1 x FROM berichten WHERE medewerker_id=? AND soort='probleem' AND afgehandeld=0", [m.id]), 'Je melding is al binnen. We nemen contact met je op.', 409);
+      db.run("INSERT INTO berichten (medewerker_id,soort,tekst,aangemaakt) VALUES (?,'probleem',?,?)", [m.id, t, stempel()]);
       return doos(s, i);
     },
   };
@@ -332,6 +391,7 @@ export function maakDienst(ctx) {
   // doorsturen zolang iemand nog niet begonnen is; daarna verdwijnt hij, want met die link open je het pakket.
   const actieDetail = (a) => ({
     ...a, kosten: kosten(a), magKiezen: magKiezen(a),
+    bedankjes: db.all("SELECT m.naam,b.tekst FROM berichten b JOIN medewerkers m ON m.id=b.medewerker_id WHERE m.actie_id=? AND b.soort='bedankt' ORDER BY b.id DESC", [a.id]),
     medewerkers: db.all(`SELECT id,naam,email,CASE WHEN account_id IS NULL AND (email='' OR status='uitgenodigd') THEN code END code,budget,status,automatisch,pak FROM medewerkers WHERE actie_id=? ORDER BY naam COLLATE NOCASE`, [a.id]),
   });
   const bedrijf = {
@@ -422,10 +482,10 @@ export function maakDienst(ctx) {
     },
   };
 
-  const inkooplijst = () => db.all(`SELECT p.id,p.merk,p.naam,p.leverancier,p.eenheid,p.plank,p.inkoop,SUM(k.aantal) nodig
+  const inkooplijst = () => db.all(`SELECT p.id,p.merk,p.naam,p.vraag,p.leverancier,p.eenheid,p.plank,p.inkoop,SUM(k.aantal) nodig
       FROM keuzes k JOIN medewerkers m ON m.id=k.medewerker_id JOIN acties a ON a.id=m.actie_id JOIN producten p ON p.id=k.product_id
       WHERE a.status='gesloten' GROUP BY p.id ORDER BY p.leverancier,p.naam`)
-    .map((r) => { const bestel = Math.ceil(Math.max(0, r.nodig - r.plank) / r.eenheid) * r.eenheid; return { ...r, bestel, bedrag: bestel * r.inkoop }; });
+    .map((r) => { const bestel = Math.ceil(Math.max(0, r.nodig - r.plank) / r.eenheid) * r.eenheid; return { ...r, bestel, bedrag: bestel * r.inkoop, opmerkingen: !r.vraag ? '' : db.all("SELECT k.aantal,k.opmerking FROM keuzes k JOIN medewerkers m ON m.id=k.medewerker_id JOIN acties a ON a.id=m.actie_id WHERE a.status='gesloten' AND k.product_id=?", [r.id]).map((o) => `${o.aantal}× ${o.opmerking || 'onbekend'}`).join(', ') }; });
   const beheer = {
     overzicht: () => ({
       acties: db.all(`SELECT a.*, b.naam bedrijf, b.contact, b.kvk FROM acties a JOIN bedrijven b ON b.id=a.bedrijf_id WHERE a.status<>'concept' ORDER BY a.deadline`)
@@ -435,6 +495,8 @@ export function maakDienst(ctx) {
         }),
       ongecontroleerd: db.get('SELECT COUNT(*) n FROM producten WHERE actief=1 AND gecontroleerd=0').n,
       aanvragen: db.all('SELECT * FROM aanvragen ORDER BY afgehandeld, id DESC'),
+      wensen: db.all('SELECT * FROM wensen ORDER BY aantal DESC, laatst DESC LIMIT 50'),
+      problemen: db.all("SELECT b.*,m.naam,m.email,c.naam bedrijf FROM berichten b JOIN medewerkers m ON m.id=b.medewerker_id JOIN acties a ON a.id=m.actie_id JOIN bedrijven c ON c.id=a.bedrijf_id WHERE b.soort='probleem' ORDER BY b.afgehandeld, b.id DESC"),
       mails: db.get('SELECT COUNT(*) totaal, SUM(verstuurd IS NULL) wacht FROM mails'),
     }),
     'actie.goedkeuren'(_, i) {
@@ -482,7 +544,7 @@ export function maakDienst(ctx) {
         AND EXISTS (SELECT 1 FROM keuzes WHERE medewerker_id=m.id) ORDER BY levering, naam COLLATE NOCASE`, [a.id]).map((m) => ({
         ...m, adres: m.adres ? JSON.parse(m.adres) : null,
         doos: doosmaat(db.get('SELECT SUM(k.aantal*p.ruimte) n FROM keuzes k JOIN producten p ON p.id=k.product_id WHERE k.medewerker_id=?', [m.id]).n),
-        items: db.all('SELECT p.id,p.merk,p.naam,k.aantal FROM keuzes k JOIN producten p ON p.id=k.product_id WHERE k.medewerker_id=? ORDER BY p.ruimte DESC', [m.id]) })) };
+        items: db.all('SELECT p.id,p.merk,p.naam,k.aantal,k.opmerking FROM keuzes k JOIN producten p ON p.id=k.product_id WHERE k.medewerker_id=? ORDER BY p.ruimte DESC', [m.id]) })) };
     },
     'pak.zetten'(_, i) {
       const pak = keuze(i.pak, 'status', ['wacht', 'ingepakt', 'verzonden']);
@@ -497,8 +559,13 @@ export function maakDienst(ctx) {
     'product.wijzigen'(_, i) {
       eis(db.get('SELECT 1 x FROM producten WHERE id=?', [String(i.id)]), 'Dit product bestaat niet.', 404);
       const max = i.maximaal === '' || i.maximaal === null || i.maximaal === undefined ? null : getal(i.maximaal, 'Oplage', 0, 1e6);
-      db.run('UPDATE producten SET leverancier=?, allergenen=?, labels=?, gecontroleerd=?, munten=?, inkoop=?, plank=?, maximaal=?, actief=? WHERE id=?',
-        [tekst(i.leverancier, 'leverancier', 120), tekst(i.allergenen, 'allergenen', 500, false), tekst(i.labels, 'dieet', 200, false).toLowerCase().split(',').map((x) => x.trim()).filter(Boolean).join(','), i.gecontroleerd ? 1 : 0, getal(i.munten, 'Punten', 1, 1000), getal(i.inkoop, 'Inkoop in centen', 0, 1e6), getal(i.plank, 'Op de plank', 0, 1e6), max, i.actief ? 1 : 0, String(i.id)]);
+      const van = getal(i.van, 'Leeftijd vanaf', 0, 99), tot = getal(i.tot, 'Leeftijd tot', 0, 99); eis(van <= tot, 'De eerste leeftijd moet lager zijn dan de tweede.');
+      db.run('UPDATE producten SET van=?, tot=?, zoek=?, leverancier=?, allergenen=?, labels=?, gecontroleerd=?, munten=?, inkoop=?, plank=?, maximaal=?, actief=? WHERE id=?',
+        [van, tot, tekst(i.zoek, 'zoekwoorden', 400, false).toLowerCase(), tekst(i.leverancier, 'leverancier', 120), tekst(i.allergenen, 'allergenen', 500, false), tekst(i.labels, 'dieet', 200, false).toLowerCase().split(',').map((x) => x.trim()).filter(Boolean).join(','), i.gecontroleerd ? 1 : 0, getal(i.munten, 'Punten', 1, 1000), getal(i.inkoop, 'Inkoop in centen', 0, 1e6), getal(i.plank, 'Op de plank', 0, 1e6), max, i.actief ? 1 : 0, String(i.id)]);
+      return { ok: true };
+    },
+    'probleem.afhandelen'(_, i) {
+      db.run("UPDATE berichten SET afgehandeld=1-afgehandeld WHERE soort='probleem' AND id=?", [Number(i.id) || 0]);
       return { ok: true };
     },
     'aanvraag.afhandelen'(_, i) {

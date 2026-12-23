@@ -58,4 +58,18 @@ CREATE TABLE IF NOT EXISTS mails (
   id INTEGER PRIMARY KEY, aan TEXT NOT NULL, onderwerp TEXT NOT NULL, tekst TEXT NOT NULL,
   verstuurd TEXT, pogingen INTEGER NOT NULL DEFAULT 0, aangemaakt TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS berichten (
+  id INTEGER PRIMARY KEY, medewerker_id INTEGER NOT NULL REFERENCES medewerkers(id) ON DELETE CASCADE,
+  soort TEXT NOT NULL CHECK (soort IN ('bedankt','probleem')), tekst TEXT NOT NULL,
+  afgehandeld INTEGER NOT NULL DEFAULT 0, aangemaakt TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS wensen (tekst TEXT PRIMARY KEY, aantal INTEGER NOT NULL DEFAULT 1, laatst TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS herstel (sleutel TEXT PRIMARY KEY, account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE, verloopt INTEGER NOT NULL);
 `;
+// Kolommen van later datum. Ontbreken ze in een bestaande database, dan komen ze er bij het opstarten bij.
+export const EXTRA = {
+  producten: { groep: "TEXT NOT NULL DEFAULT ''", van: 'INTEGER NOT NULL DEFAULT 0', tot: 'INTEGER NOT NULL DEFAULT 99', interesse: "TEXT NOT NULL DEFAULT ''", zoek: "TEXT NOT NULL DEFAULT ''", vraag: "TEXT NOT NULL DEFAULT ''" },
+  keuzes: { opmerking: "TEXT NOT NULL DEFAULT ''" },
+};
+// Oude soorten in een lopende actie, met de soorten waarin die producten nu staan.
+export const OUDE_SOORTEN = { 'Spel en ontspanning': 'Spellen en puzzels|Creatief|Boeken en schrijven', 'Klussen en tuin': 'Klussen en auto|Tuin en planten', 'Kinderen en dieren': 'Speelgoed|Baby en peuter|Huisdieren', Cadeaukaarten: 'Cadeaukaarten en uitjes' };

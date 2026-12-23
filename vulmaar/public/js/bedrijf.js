@@ -82,6 +82,7 @@ export async function toonActie(el, id) {
       <aside><h2>${kan() ? 'Kosten tot nu toe' : 'Kosten'}</h2><table><tbody>${rij('Producten, 9% btw', k.laag)}${rij('Producten, 21% btw', k.hoog)}${rij('Cadeaukaarten, geen btw', k.kaarten)}${rij(`Inpakken, ${meer(k.dozen, 'pakket', 'pakketten')}`, k.inpak)}${rij(`Thuisbezorgen, ${k.thuis}×`, k.bezorg)}${rij('Gift aan de voedselbank', k.donatie)}
         <tr class="som"><td>Exclusief btw</td><td>${euro(k.ex)}</td></tr>${rij('Btw 9%', k.btw9)}${rij('Btw 21%', k.btw21)}<tr class="som"><td>Inclusief btw</td><td>${euro(k.incl)}</td></tr></tbody></table>
         <p class="klein">Het wordt nooit meer dan ${euro(k.maximaal)} exclusief btw. Budget dat overblijft, betaal je niet.</p></aside></div>
+      ${a.bedankjes.length > 0 && h`<div><h2>Bedankjes van je team</h2><ul class="bedankjes">${a.bedankjes.map((b) => h`<li><q>${b.tekst}</q><small>${b.naam}</small></li>`)}</ul></div>`}
       ${a.status === 'concept' && h`<p><button class="link" data-doe="verwijder">Concept verwijderen</button></p>`}
       <div class="kaartjes" aria-hidden="true">${a.medewerkers.filter((m) => m.code).map((m) => h`<div><b>${m.naam}</b><p>Stel zelf je pakket samen. Kiezen kan tot en met ${datum(a.deadline)}.</p><p class="code">${m.code}</p><small>${location.host}/#code</small></div>`)}</div></section>`);
     const na = (r) => { a = r.actie; teken(); meld(`${meer(r.toegevoegd, 'persoon', 'personen')} toegevoegd${r.overgeslagen ? `, ${r.overgeslagen} stond al in de lijst` : ''}.`); };
