@@ -92,11 +92,13 @@ addEventListener('zicht', (e) => { zicht = e.detail; });
 const { producten, tarief, themas } = await api('assortiment');
 const map = new Map(producten.map((p) => [p.id, p])), ideeen = vindIdeeen(themas, producten), winkel = (o) => `#winkel?${new URLSearchParams(o)}`; let kast;
 function toonWinkel(el, start) {
-  zet(el, h`<section class="blad"><div class="kop"><div><h1>Assortiment</h1><p>Eén punt staat voor € 1, exclusief btw. Je team kiest binnen het budget dat jij geeft.</p></div><button class="knop tweede" data-doe="hulp">Help me kiezen</button></div><div id="kast"></div><p class="klein">Startassortiment met richtprijzen. We bevestigen prijs en voorraad in de offerte. We verkopen geen alcohol.</p></section>`);
+  zet(el, h`<section class="winkelkop geel"><div><h1>Kies wat je echt wilt</h1><p>${producten.length} producten. Eén punt staat voor € 1, exclusief btw.</p></div><button class="knop groot" data-doe="hulp">Help me kiezen</button></section><section class="blad"><div id="kast"></div><p class="klein">Startassortiment met richtprijzen. We bevestigen prijs en voorraad in de offerte. We verkopen geen alcohol.</p></section>`);
   kast = schapkast($('#kast'), producten, { start, url: (s) => history.replaceState(null, '', `${location.pathname}#winkel${s && '?' + s}`) });
 }
 const TEGELS = [['Chocolade en zoet', 'tony-melk'], ['Borrel en hartig', 'old-amsterdam'], ['Koffie en thee', 'de-bonen'], ['Keuken en tafel', 'gietijzer'], ['Wonen', 'bolsius'], ['Verzorging', 'zeep'], ['Elektronica', 'koptelefoon'],
   ['Spellen en puzzels', 'puzzel'], ['Speelgoed', 'lego'], ['Boeken en schrijven', 'kookboek'], ['Sport', 'yogamat'], ['Buiten en onderweg', 'thermosbeker'], ['Klussen en auto', 'multitool'], ['Cadeaukaarten en uitjes', 'vvv25']];
+const UIT = [['meetlint', 'blauw'], ['portemonnee', 'geel'], ['snijplank', 'groen'], ['koptelefoon', 'oranje']].filter(([x]) => map.has(x));
+$('#tegels').innerHTML = h`${UIT.map(([x, k]) => { const p = map.get(x); return h`<li><button class="tegel ${k}" data-doe="bekijk" data-id="${x}"><img src="foto/los-${x}.webp" alt="" width="480" height="480"><b>${p.naam}</b><span>${p.munten} punten</span></button></li>`; })}`;
 $('#soorten').innerHTML = h`${TEGELS.map(([c, x]) => h`<li><a href="${winkel({ cat: c })}">${foto(map.get(x) ?? producten.find((p) => p.categorie === c))}<span>${c}</span></a></li>`)}`;
 $('#leeftijden').innerHTML = h`${LEEFTIJDEN.map(([w, t]) => h`<li><a class="chip" href="${winkel({ leeftijd: w })}">${t}</a></li>`)}`;
 $('#ideeen').innerHTML = h`${ideeen.slice(0, 5).map((t) => idee(t, 'punten'))}`;
