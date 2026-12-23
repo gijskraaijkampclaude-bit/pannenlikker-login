@@ -1,0 +1,15 @@
+{
+  "name": "vulmaar",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Medewerkers vullen zelf hun kerstpakket",
+  "engines": { "node": ">=22.13" },
+  "devDependencies": { "sql.js": "1.13.0" },
+  "scripts": {
+    "start": "node server.js",
+    "voorbeeld": "VOORBEELD=1 DATABASE=data/voorbeeld.db node server.js",
+    "test": "node --test test/*.test.js",
+    "demo": "node bouw-demo.js"
+  }
+}

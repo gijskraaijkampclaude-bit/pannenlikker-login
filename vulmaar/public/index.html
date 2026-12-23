@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vulmaar kerstpakketten</title>
+<meta name="description" content="Geef je team een lege doos en een budget in munten. Iedereen vult zijn eigen kerstpakket, wij kopen in, pakken in en bezorgen.">
+<meta name="theme-color" content="#ffb3c7">
+<link rel="icon" href="icoon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/caprasimo-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="stijl.css">
+</head>
+<body>
+<a class="sr skip" href="#app">Naar de inhoud</a>
+<header id="top"><a class="logo" href="#top" aria-label="Vulmaar, naar de homepage">Vulmaar</a>
+  <nav class="menu" aria-label="Hoofdmenu"><a href="#assortiment">Assortiment</a><a href="#werkwijze">Zo werkt het</a><a href="#prijs">Prijs</a><a href="#vragen">Vragen</a></nav>
+  <div id="account" class="account"><a href="#inloggen">Inloggen</a><a class="knop" href="#code">Ik heb een code</a></div></header>
+
+<main id="app" tabindex="-1" hidden></main>
+
+<main id="thuis">
+  <section class="held">
+    <div class="heldtekst"><h1>Hier is een doos. Vul maar.</h1>
+      <p>Je geeft je team munten in plaats van een pakket. Iedereen kiest zelf wat erin gaat. Wij kopen in, pakken in en bezorgen.</p>
+      <div class="rij"><a class="knop groot" href="#aanvragen-form">Vraag een voorstel aan</a><a class="knop groot tweede" href="#prijs">Bereken de prijs</a></div></div>
+    <div class="helddoos"><div id="proefdoos"></div><div id="proefstand"></div></div>
+    <div class="plank"><p>Probeer het: pak iets van de plank.</p><ul id="proefschap" class="scroll"></ul></div>
+  </section>
+
+  <section class="band wit" id="assortiment"><div class="kop"><div><h2>Kleine dingen die je echt opmaakt of gebruikt</h2><p>Een klein assortiment met opzet: elk product moet het waard zijn om uit te pakken.</p></div></div>
+    <div id="soorten" class="rij scroll" role="group" aria-label="Soort product"></div><ul id="etalage" class="schap breed"></ul>
+    <p class="klein">Dit is een voorbeeldassortiment. We verkopen geen alcohol.</p></section>
+
+  <section class="band geel" id="werkwijze"><h2>Van lijstje tot doos</h2>
+    <ol class="stappen">
+      <li><h3>Jij kiest een bedrag</h3><p>Eén munt is één euro. Zet je team erin met een lijst uit Excel en kies een datum.</p></li>
+      <li><h3>Je team vult de doos</h3><p>Iedereen krijgt een eigen code. Geen account, geen app. Vijf minuten op de telefoon.</p></li>
+      <li><h3>Wij kopen precies genoeg</h3><p>Pas als iedereen klaar is, bestellen we. Zo blijft er bijna niets over.</p></li>
+      <li><h3>De doos komt aan</h3><p>Ingepakt met een naam erop. Op het werk, of bij iemand thuis.</p></li></ol></section>
+
+  <section class="band bordeaux"><div class="beloftes">
+    <div><h2>Je ziet niet wie de sokken koos</h2><p>Als werkgever zie je wie klaar is en wat het kost. Wat iemand koos en waar iemand woont, blijft tussen ons en je collega.</p></div>
+    <div><h2>Over is niet betaald</h2><p>Munten die niemand gebruikt, komen niet op de factuur. Je team kan ze ook weggeven aan de voedselbank, als jij dat aanzet.</p></div>
+    <div><h2>Niemand staat met lege handen</h2><p>Heeft iemand niets gekozen? Dan vullen wij een doos met producten waar je weinig fout mee doet.</p></div></div></section>
+
+  <section class="band roze" id="prijs"><h2>Wat kost het?</h2><div class="rekenen" id="rekenaar">
+    <form><div class="veld"><label for="r-aantal">Aantal medewerkers</label><input id="r-aantal" type="number" inputmode="numeric" min="1" max="100000" value="40"></div>
+      <div class="veld"><label for="r-budget">Budget per persoon <output id="r-budget-uit"></output></label><input id="r-budget" type="range" min="25" max="120" step="5" value="50"></div>
+      <div class="veld"><label for="r-thuis">Naar huis bezorgd <output id="r-thuis-uit"></output></label><input id="r-thuis" type="range" min="0" max="100" step="10" value="30"></div>
+      <div class="veld"><label for="r-loon">Totale loonsom per jaar, in euro (mag leeg)</label><input id="r-loon" type="number" inputmode="numeric" min="0" step="1000" value="1600000"><small>Blijft in je browser. We bewaren het niet.</small></div></form>
+    <div class="bon"><div id="r-uit" aria-live="polite"></div><h3>Past het in de werkkostenregeling?</h3><div id="r-wkr"></div><p class="klein">Gerekend met 21% btw over alles, dus aan de hoge kant. Andere vergoedingen in je vrije ruimte tellen ook mee. Vraag je boekhouder om de precieze cijfers.</p></div></div></section>
+
+  <section class="band wit" id="vragen"><h2>Goed om te weten</h2><div class="vragen">
+    <details><summary>Vanaf hoeveel medewerkers kan het?</summary><p>Vanaf 10 dozen. Tot 250 dozen kun je alles zelf regelen op de site. Daarboven maken we samen een planning.</p></details>
+    <details><summary>Wanneer moet ik beginnen?</summary><p>Voor kerst laat je je team kiezen in oktober of november. Na de sluitdatum hebben we ongeveer twee weken nodig om in te kopen en in te pakken.</p></details>
+    <details><summary>Hoe zit het met allergieën en diëten?</summary><p>Bij elk eetbaar product staan de ingrediënten en allergenen. Je team kan filteren op vegan, glutenvrij en zonder noten.</p></details>
+    <details><summary>Waarom geen wijn?</summary><p>Bij alcohol op afstand moet de leeftijd twee keer worden gecontroleerd: bij het kiezen en aan de deur. Dat past niet bij een doos die ook naar het werk kan. Er zijn wel alcoholvrije bubbels.</p></details>
+    <details><summary>Er is iets stuk. Wat nu?</summary><p>Laat het ons binnen zeven dagen weten met een foto. We sturen een nieuw product op.</p></details>
+    <details><summary>Welke gegevens bewaren jullie?</summary><p>Een naam, een e-mailadres als je dat opgeeft, en een adres als iemand thuis kiest. Adressen wissen we ongeveer twee maanden na de actie.</p></details></div></section>
+
+  <section class="band rood" id="aanvragen-form"><div class="aanvraag"><div><h2>Wat krijgt jouw team dit jaar?</h2><p>Vertel ons hoeveel mensen je wilt bedanken. Je krijgt een voorstel met de prijs, de planning en een proefcode om het zelf te proberen.</p></div>
+    <form id="aanvraagform"><div class="twee"><div class="veld"><label for="a-naam">Je naam</label><input id="a-naam" name="naam" autocomplete="name" required></div><div class="veld"><label for="a-bedrijf">Bedrijf</label><input id="a-bedrijf" name="bedrijf" autocomplete="organization" required></div></div>
+      <div class="veld"><label for="a-email">E-mailadres</label><input id="a-email" name="email" type="email" autocomplete="email" data-uitleg="Vul een adres in zoals naam@bedrijf.nl." required></div>
+      <div class="twee"><div class="veld"><label for="a-aantal">Aantal medewerkers</label><input id="a-aantal" name="aantal" type="number" inputmode="numeric" min="1" max="100000" data-uitleg="Vul een aantal in vanaf 1." required></div><div class="veld"><label for="a-budget">Munten per persoon</label><input id="a-budget" name="budget" type="number" inputmode="numeric" min="10" max="500" value="50" data-uitleg="Kies tussen 10 en 500 munten." required></div></div>
+      <div class="veld"><label for="a-bericht">Wat moeten we weten? (mag leeg)</label><textarea id="a-bericht" name="bericht" rows="3" maxlength="2000"></textarea></div><button class="knop groot" type="submit">Vraag een voorstel aan</button></form></div></section>
+</main>
+
+<footer><a class="logo" href="#top">Vulmaar</a><p>Kerstpakketten die mensen zelf vullen.</p><nav aria-label="Onderaan"><a href="#code">Code invullen</a><a href="#inloggen">Inloggen voor bedrijven</a><a href="#registreren">Account maken</a><a href="#vragen">Vragen</a></nav></footer>
+
+<dialog id="dialoog" aria-labelledby="dialoogtitel"><button class="kruis" data-doe="sluitdialoog" aria-label="Sluiten">×</button><div id="dialooginhoud"></div></dialog>
+<div id="melding" role="status"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
