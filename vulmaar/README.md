@@ -2,9 +2,9 @@
 
 Webshop waarin medewerkers met een budget hun eigen kerstpakket samenstellen.
 
-- **Medewerker**: opent zijn pakket met een persoonlijke link of code, kiest producten, kiest bezorging en kan een restbedrag weggeven. Een persoonlijk account mag, maar hoeft niet.
+- **Medewerker**: opent zijn pakket met een persoonlijke link of code, vult een doos met vakjes (één vakje is € 5) uit de winkels, met een eigen wens of met een cadeaukaart, en kiest de bezorging. Wat overblijft gaat op een cadeaukaart, naar de voedselbank of blijft leeg. Een persoonlijk account mag, maar hoeft niet.
 - **Werkgever**: vraagt een offerte aan, geeft online akkoord en vindt zijn facturen terug. Stelt per actie budget, planning (kiezen vanaf, kiezen tot en met, uiterlijk bezorgd), herinnering, adressen, assortiment, logo en kleur in. Ziet wie klaar is, niet wat iemand kiest.
-- **Magazijn**: stuurt offertes, krijgt een inkooplijst per leverancier, werkt paklijsten af, maakt facturen en creditnota's, en beheert producten, foto's en bedrijfsgegevens.
+- **Magazijn**: stuurt offertes, krijgt een inkooplijst per winkel met links en prijzen, ziet per persoon welke eigen wens er is, werkt paklijsten af, maakt facturen en creditnota's, en beheert producten, foto's en bedrijfsgegevens.
 
 Het bedrijfsplan staat in `docs/bedrijfsplan.html`, de rekensom erachter in `docs/rekenmodel.js`. Wat bol en concurrenten bieden en wat wij overnamen, staat in `docs/aanbod-en-zoeken.md`. Welke regels gelden en wat je zelf moet doen, staat in `docs/wetten-en-regels.md`.
 
@@ -14,6 +14,7 @@ Node 22.13 of nieuwer. De server zelf heeft geen pakketten nodig.
 
     npm run voorbeeld    # http://localhost:3000, gevuld met een verzonnen bedrijf; inloggegevens staan in de uitvoer
     npm test
+    npm run prijzen      # zoekt de winkelprijzen opnieuw op en zegt wat afwijkt
     npm install && npm run demo   # versie zonder server, in demo/
 
 ## Live zetten
@@ -34,7 +35,7 @@ Zet `VOORBEELD` nooit aan op de echte site: de wachtwoorden staan in de code.
 
 In het magazijn staat bij Acties een lijst met stappen. Begin met je bedrijfsgegevens bij Instellingen: zonder die gegevens kun je geen offerte of factuur maken.
 
-- Prijzen en leveranciers in `kern/producten.js` zijn schattingen. Vraag inkoopprijzen op en vul ze in bij Producten. Het bestand voegt bij het opstarten alleen nieuwe producten toe; wat het magazijn heeft gewijzigd, blijft staan.
+- Prijzen in `kern/producten.js` zijn gewone winkelprijzen van december 2026, met de bron in `kern/bronnen.js`. Draai `npm run prijzen` voor elke actie en vraag zakelijke korting. Het bestand voegt bij het opstarten alleen nieuwe producten toe; wat het magazijn heeft gewijzigd, blijft staan.
 - Leeftijden zijn een richtlijn. Neem voor speelgoed de leeftijd en waarschuwingen van de verpakking over, en controleer of er een CE-markering op staat.
 - Ingrediënten, allergenen, voedingswaarde, netto-inhoud en fabrikant van het echte etiket. Zet een product pas daarna op gecontroleerd.
 - Productfoto's van de leverancier. De foto's in `public/foto` zijn vrij te gebruiken en laten het soort product zien; de bron per foto staat in `public/foto/fotos.txt`.
@@ -52,8 +53,8 @@ In het magazijn staat bij Acties een lijst met stappen. Begin met je bedrijfsgeg
 - **Voorkant voor werkgevers**: de homepage (`thuis.js`), de vaste pagina's en het assortiment. Het menu en de knoppen gaan alleen over kerstpakketten geven.
 - **Kant voor medewerkers**: alleen via de link `#c-…` of een code op `#code`. Eerst de voordeur, dan de winkelstraat (`doos.js`). Daar staat geen menu voor werkgevers.
 
-Het tekenwerk staat in `straat.js` en `straat.css`, de rest van de vormgeving in `stijl.css`. Een productsoort krijgt vanzelf een eigen winkel; welke foto in de etalage ligt, staat in `BORD` in `winkel.js`.
+Het tekenwerk staat in `straat.js` en `straat.css`, de vallende sneeuw en de sneeuw op de knoppen in `sneeuw.js`, de rest van de vormgeving in `stijl.css`. Een productsoort krijgt vanzelf een eigen winkel; welke foto in de etalage ligt, staat in `BORD` in `winkel.js`.
 
 ## Hoe het in elkaar zit
 
-`kern/dienst.js` bevat alle regels en draait in de server én in de demo. `server.js` doet http, cookies en mail. `public/` is de webshop, zonder bouwstap: `paginas.js` heeft de vaste en juridische pagina's, `papier.js` de offerte en factuur. Pas je de voorwaarden aan, wijzig dan ook `VOORWAARDEN` in `kern/dienst.js`, want die versie wordt bij elk akkoord bewaard. Bedragen staan in centen, exclusief btw; één punt is € 1.
+`kern/dienst.js` bevat alle regels en draait in de server én in de demo. `server.js` doet http, cookies en mail. `public/` is de webshop, zonder bouwstap: `paginas.js` heeft de vaste en juridische pagina's, `papier.js` de offerte en factuur. Pas je de voorwaarden aan, wijzig dan ook `VOORWAARDEN` in `kern/dienst.js`, want die versie wordt bij elk akkoord bewaard. Bedragen staan in centen, exclusief btw; het budget staat in hele euro's (`munten`) en een vakje is € 5.

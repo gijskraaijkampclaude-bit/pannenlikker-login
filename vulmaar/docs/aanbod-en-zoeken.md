@@ -6,21 +6,7 @@ Onderzocht in december 2026. De sites van bol, Baymard en de concurrenten waren 
 
 Ongeveer dertien hoofdafdelingen: boeken, gaming/film/muziek, computer en elektronica, speelgoed en hobby, wonen en koken, sport en reizen, mooi en gezond, baby, dier, tuin en klussen, auto en fiets, mode, eten en drinken.
 
-| Afdeling bij bol | Bij ons |
-|---|---|
-| Boeken | Boeken en schrijven |
-| Gaming, film, muziek | Muziek, film en gamen |
-| Elektronica | Elektronica |
-| Speelgoed, hobby | Speelgoed, Spellen en puzzels, Creatief |
-| Wonen, koken | Wonen, Keuken en tafel |
-| Sport, reizen | Sport, Buiten en onderweg |
-| Mooi en gezond | Verzorging |
-| Baby | Baby en peuter |
-| Dier | Huisdieren |
-| Tuin, klussen, auto | Tuin en planten, Klussen en auto |
-| Mode | Kleding en accessoires, alleen artikelen met weinig maten |
-| Eten en drinken | Vijf soorten, van chocolade tot koken. Geen alcohol |
-| Niet bij bol als productsoort in een pakket | Cadeaukaarten en uitjes |
+Wij hebben twaalf winkels: eigen wens en cadeaukaart, chocolade en zoet, borrel en hartig, koffie en thee, drinken zonder alcohol, koken, keuken en tafel, wonen, verzorging en warmte, elektronica en werk, spelen en maken, buiten en klussen. Alles wat we niet hebben, zoals boeken, kleding in maten en spullen voor huisdieren, vraagt iemand als eigen wens. Zo blijft de inkoop te doen en is de keuze toch open.
 
 ## Zoeken: de lijst
 
@@ -37,7 +23,7 @@ Ongeveer dertien hoofdafdelingen: boeken, gaming/film/muziek, computer en elektr
 | Leeftijd en prijs in de zoekzin | `cadeau voor jongen van 8 onder 20 euro` | eigen idee | ja |
 | Iets uitsluiten | `snoep geen haribo` | eigen idee | ja |
 | Allergie in de zoekzin | `koek zonder noten` | eigen idee | alleen een waarschuwing: we beloven nooit dat iets veilig is |
-| Geen resultaat | `drop` | Baymard | knop "Dit mis ik"; het magazijn ziet wat vaak gemist wordt |
+| Geen resultaat | `drop` | Baymard | medewerkers vragen het als eigen wens; op de open winkel een knop "Dit mis ik" |
 | Past dit bij mijn apparaat? | `filmpje instax` | Baymard | nee, daarvoor is het assortiment te klein |
 
 ## Filteren en sorteren
@@ -53,13 +39,13 @@ Gekeken naar kerstpakkettenidee.nl, feelingz.nl, kerstpakketten.nl, hetkerstcade
 
 | Bij hen gezien | Bij ons |
 |---|---|
-| Punten in plaats van euro's | ja, en de werkgever kiest zelf het woord |
+| Punten in plaats van euro's | vakjes in een doos, één vakje is € 5. De werkgever ziet euro's |
 | Logo, kleuren, welkomstwoord, eigen code | ja |
 | Thuisbezorgen | ja |
-| Cadeaukaarten, tijdschriften, belevenissen | cadeaukaarten en uitjes wel, tijdschriften en losse belevenissen niet |
+| Cadeaukaarten, tijdschriften, belevenissen | een cadeaukaart voor elk aantal vakjes; de rest kan als eigen wens |
 | Goede doelen | alleen restbedrag naar de voedselbank |
 | Ook voor jubileum en verjaardag | elke actie heeft een eigen naam en datums; er is nog geen doorlopende verjaardagsactie |
-| Veel meer producten (één noemt 1500+) | bewust kleiner, omdat we per omdoos inkopen |
+| Veel meer producten (één noemt 1500+) | 125 die we per stuk kunnen kopen, en een eigen wens voor al het andere |
 
 Wat we bij hen niet tegenkwamen en wel hebben: een hulp die je budget vult op leeftijd en interesses, kant-en-klare ideeën die je in één keer kiest, een maat of bestemming doorgeven, een bedankje aan de werkgever en een wensenlijst vanuit de zoekbalk.
 

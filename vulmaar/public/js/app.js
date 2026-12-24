@@ -2,6 +2,7 @@ import { h, $, $$, api, zet, meld, formulier, DEMO } from './hulp.js';
 import { productInfo, schapkast, vindIdeeen, toonIdee, toonKeuzehulp, hart, straatje } from './winkel.js';
 import { skyline, deurscherm } from './straat.js';
 import { bouwThuis, vulThuis } from './thuis.js';
+import { laatSneeuwen } from './sneeuw.js';
 import { toonDoos, toonPakketten } from './doos.js';
 import { toonDialoog, sluitDialoog, vraag } from './dialoog.js';
 import { toonBedrijf, toonActie, toonActieForm, toonGegevens, bedrijfstabs } from './bedrijf.js';
@@ -103,7 +104,7 @@ let W, producten, map, ideeen, kast, oud = true;
 addEventListener('assortiment', () => { oud = true; });
 const winkel = (o) => `#winkel?${new URLSearchParams(o)}`;
 function toonWinkel(el, start) {
-  zet(el, h`${straatje(producten, h`<div><h1>Hier kiest je team uit</h1><p>${producten.length} producten, van koffie tot gereedschap. Eén punt staat voor € 1, exclusief btw.</p></div><button class="knop groot" data-doe="hulp">Stel een pakket voor</button>`)}<section class="blad"><div id="kast"></div><p class="klein">Startassortiment met richtprijzen. We bevestigen prijs en voorraad in de offerte. We verkopen geen alcohol.</p></section>`);
+  zet(el, h`${straatje(producten, h`<div><h1>Hier kiest je team uit</h1><p>${producten.length} cadeaus, van koffie tot gereedschap. Eén vakje is € 5, exclusief btw.</p></div><button class="knop groot" data-doe="hulp">Stel een pakket voor</button>`)}<section class="blad"><div id="kast"></div><p class="klein">We verkopen geen alcohol. Is iets uitverkocht zodra we inkopen, dan zoeken we iets vergelijkbaars.</p></section>`);
   kast = schapkast($('#kast'), producten, { start, url: (s) => { straatje.stand(s); history.replaceState(null, '', `${location.pathname}#winkel${s && '?' + s}`); } });
 }
 async function laad() {
@@ -114,9 +115,9 @@ async function laad() {
 await laad();
 
 const algemeen = {
-  bekijk: (id) => toonDialoog(productInfo(map.get(id), 'punten', '', producten)), hart,
-  idee: (id) => toonIdee(ideeen.find((t) => t.id === id), 'punten'),
-  hulp: () => toonKeuzehulp(producten, { eenheid: 'punten', budget: 50, filter: (f) => { if (kast && $('#kast')) kast.zet(f); else location.hash = winkel({ ...(f.leeftijd && { leeftijd: f.leeftijd }), ...(f.interesse.size && { interesse: [...f.interesse].join('|') }) }); } }),
+  bekijk: (id) => toonDialoog(productInfo(map.get(id), '', producten)), hart,
+  idee: (id) => toonIdee(ideeen.find((t) => t.id === id)),
+  hulp: () => toonKeuzehulp(producten, { budget: 50, filter: (f) => { if (kast && $('#kast')) kast.zet(f); else location.hash = winkel({ ...(f.leeftijd && { leeftijd: f.leeftijd }), ...(f.interesse.size && { interesse: [...f.interesse].join('|') }) }); } }),
   async wegaccount() { if (await vraag('Account verwijderen?', 'Je naam, e-mailadres en wachtwoord worden gewist. Een pakket dat je al koos, blijft bestaan en is weer bereikbaar via de link van je werkgever.', 'Account verwijderen')) { await api('account.verwijderen'); ik = { rol: null }; kop(); location.hash = '#top'; } },
   async uit() { await api('uitloggen'); ik = { rol: null }; kop(); location.hash = '#top'; },
   // Een juridische tekst lezen zonder je formulier kwijt te raken.
@@ -144,4 +145,5 @@ if (DEMO) {
   algemeen.postlink = async (l) => { sluitDialoog(); if (/^#(actie|factuur)-/.test(l)) await DEMO.wissel('bedrijf', l); else if (/^#(magazijn|aanvragen)/.test(l)) await DEMO.wissel('beheer', l); else location.hash = l; };
   DEMO.balk({ api, binnen, post, vraag, meld });
 }
+new MutationObserver(() => laatSneeuwen(app)).observe(app, { childList: true });
 ik = await api('ik'); kop(); ga();

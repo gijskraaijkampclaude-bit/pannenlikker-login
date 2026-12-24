@@ -55,9 +55,9 @@ export function formulier(f, doe) {
   });
 }
 
-// Budget in de eenheid die de werkgever koos.
-const EEN = { punten: 'punt', munten: 'munt', credits: 'credit' };
-export const prijs = (n, eenheid = 'punten') => eenheid === 'euro' ? `€ ${n}` : `${n} ${n === 1 ? EEN[eenheid] : eenheid}`;
+/** Eén vakje in het pakket is € 5. De server rekent in hele euro's, medewerkers zien vakjes. */
+export const VAKJE = 5;
+export const vak = (n) => meer(n / VAKJE, 'vakje', 'vakjes');
 // De vier momenten van een actie op één lijn.
 export const tijdlijn = (d, klas = '') => { const nu = new Intl.DateTimeFormat('sv-SE').format(new Date());
   return h`<ol class="tijdlijn ${klas}">${[['Kiezen vanaf', d.start], ['Kiezen tot en met', d.deadline], ['Uiterlijk bezorgd', d.bezorgd]].map(([t, x]) => h`<li class="${x && x <= nu ? 'geweest' : ''}"><span>${t}</span><b>${x ? datum(x, true) : 'Kies een datum'}</b></li>`)}</ol>`; };
