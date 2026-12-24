@@ -86,6 +86,6 @@ export const EXTRA = {
   keuzes: { opmerking: "TEXT NOT NULL DEFAULT ''" },
 };
 // Oude soorten in een lopende actie, met de soorten waarin die producten nu staan.
-const SPELEN = 'Spelen en maken', WARMTE = 'Verzorging en warmte', TECH = 'Elektronica en werk', BUITEN = 'Buiten en klussen', LOS = 'Eigen wens en cadeaukaart';
-export const OUDE_SOORTEN = { Verzorging: WARMTE, 'Kleding en accessoires': WARMTE, Elektronica: TECH, Thuiswerken: TECH, 'Muziek, film en gamen': TECH, 'Spellen en puzzels': SPELEN, Speelgoed: SPELEN, 'Baby en peuter': SPELEN, 'Boeken en schrijven': SPELEN,
-  Creatief: SPELEN, 'Spel en ontspanning': SPELEN, 'Kinderen en dieren': SPELEN, Huisdieren: LOS, Sport: BUITEN, 'Buiten en onderweg': BUITEN, 'Klussen en auto': BUITEN, 'Klussen en tuin': BUITEN, 'Tuin en planten': BUITEN, Cadeaukaarten: LOS, 'Cadeaukaarten en uitjes': LOS };
+const SPELEN = 'Spelen en maken', WARMTE = 'Verzorging en warmte', TECH = 'Elektronica en werk', BUITEN = 'Buiten en klussen', LOS = 'Eigen wens en cadeaukaart', KIND = 'Voor kinderen';
+export const OUDE_SOORTEN = { Verzorging: WARMTE, 'Kleding en accessoires': WARMTE, Elektronica: TECH, Thuiswerken: TECH, 'Muziek, film en gamen': TECH, 'Spellen en puzzels': SPELEN, Speelgoed: KIND, 'Baby en peuter': KIND, 'Boeken en schrijven': SPELEN,
+  Creatief: SPELEN, 'Spel en ontspanning': SPELEN, 'Kinderen en dieren': KIND, Sport: BUITEN, 'Buiten en onderweg': BUITEN, 'Klussen en auto': BUITEN, 'Klussen en tuin': BUITEN, 'Tuin en planten': BUITEN, Cadeaukaarten: LOS, 'Cadeaukaarten en uitjes': LOS };

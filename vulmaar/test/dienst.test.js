@@ -308,7 +308,9 @@ test('eigen wens: link verplicht, komt op de inkooplijst en kan een cadeaukaart 
 });
 test('de prijscontrole leest prijs en voorraad van een winkelpagina', () => {
   const pagina = (o) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
-  assert.deepEqual(leesPagina(pagina({ '@type': 'Product', name: 'X', offers: { price: '12.99', availability: 'https://schema.org/InStock' } })), { naam: 'X', prijs: 1299, voorraad: true });
+  assert.deepEqual(leesPagina(pagina({ '@type': 'Product', name: 'X', offers: { price: '12.99', availability: 'https://schema.org/InStock' } })), { naam: 'X', prijs: 1299, actie: 0, voorraad: true });
+  const actie = leesPagina(pagina({ '@type': 'Product', name: 'X', offers: { price: 45, availability: 'InStock' } }) + '{\\"fromIncludingVat\\":9.99,\\"toIncludingVat\\":9.99}{\\"fromIncludingVat\\":54.99,\\"toIncludingVat\\":45}');
+  assert.deepEqual([actie.prijs, actie.actie], [5499, 4500], 'in een actie telt de gewone prijs');
   assert.equal(leesPagina(pagina({ '@graph': [{ '@type': 'Product', name: 'X', offers: [{ price: 5, availability: 'OutOfStock' }] }] })).voorraad, false); assert.equal(leesPagina('<script type="application/ld+json">{kapot</script>'), null);
 });
 test('offerte: pas na akkoord met naam en voorwaarden gaat een actie open', () => {

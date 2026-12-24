@@ -13,7 +13,9 @@ export function leesPagina(html) {
     let d; try { d = JSON.parse(blok); } catch { continue; }
     const alle = [d].flat().flatMap((x) => x?.['@graph'] ?? [x]), p = alle.find((x) => [x?.['@type']].flat().some((t) => t === 'Product' || t === 'ProductGroup')); if (!p) continue;
     const o = [p.offers ?? p.hasVariant?.flatMap((v) => v.offers ?? [])].flat(2).filter(Boolean), prijzen = o.map((x) => Number(x.price ?? x.lowPrice)).filter((n) => n > 0);
-    if (prijzen.length) return { naam: p.name, prijs: Math.round(Math.max(...prijzen) * 100), voorraad: o.some((x) => /InStock|LimitedAvailability|BackOrder|PreOrder/.test(x.availability ?? 'InStock')) };
+    // Staat het artikel in de aanbieding, dan rekenen we met de gewone prijs: de actie kan voorbij zijn als wij gaan inkopen.
+    const nu = Math.max(...prijzen), van = Number([...html.matchAll(/fromIncludingVat\W+([\d.]+)\W+toIncludingVat\W+([\d.]+)/g)].find((m) => Number(m[2]) === nu)?.[1] ?? 0);
+    if (prijzen.length) return { naam: p.name, prijs: Math.round(Math.max(nu, van) * 100), actie: van > nu ? Math.round(nu * 100) : 0, voorraad: o.some((x) => /InStock|LimitedAvailability|BackOrder|PreOrder/.test(x.availability ?? 'InStock')) };
   }
   return null;
 }
@@ -22,7 +24,7 @@ async function kijk(ref) {
   catch { return { status: 0 }; }
 }
 if (process.argv[1]?.endsWith('prijzen.js')) {
-  const per = Map.groupBy(Object.keys(BRONNEN), (r) => r[0]), nieuw = structuredClone(BRONNEN), uit = { gelijk: [], duurder: [], goedkoper: [], op: [], mis: [] };
+  const per = Map.groupBy(Object.keys(BRONNEN), (r, i) => r[0] + i % 2), nieuw = structuredClone(BRONNEN), uit = { gelijk: [], duurder: [], goedkoper: [], op: [], mis: [] };
   await Promise.all([...per].map(async ([, refs]) => {
     let geweigerd = 0;
     for (const ref of refs) {

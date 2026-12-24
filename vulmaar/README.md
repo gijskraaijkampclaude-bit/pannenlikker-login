@@ -2,7 +2,7 @@
 
 Webshop waarin medewerkers met een budget hun eigen kerstpakket samenstellen.
 
-- **Medewerker**: opent zijn pakket met een persoonlijke link of code, vult een doos met vakjes (één vakje is € 5) uit de winkels, met een eigen wens of met een cadeaukaart, en kiest de bezorging. Wat overblijft gaat op een cadeaukaart, naar de voedselbank of blijft leeg. Een persoonlijk account mag, maar hoeft niet.
+- **Medewerker**: opent zijn pakket met een persoonlijke link of code, vertelt waar hij van houdt, vult een doos met vakjes (één vakje is € 5) uit suggesties, kant-en-klare sets of alle winkels, met een eigen wens of met een cadeaukaart, en kiest de bezorging. Wat overblijft gaat op een cadeaukaart, naar de voedselbank of blijft leeg. Een persoonlijk account mag, maar hoeft niet.
 - **Werkgever**: vraagt een offerte aan, geeft online akkoord en vindt zijn facturen terug. Stelt per actie budget, planning (kiezen vanaf, kiezen tot en met, uiterlijk bezorgd), herinnering, adressen, assortiment, logo en kleur in. Ziet wie klaar is, niet wat iemand kiest.
 - **Magazijn**: stuurt offertes, krijgt een inkooplijst per winkel met links en prijzen, ziet per persoon welke eigen wens er is, werkt paklijsten af, maakt facturen en creditnota's, en beheert producten, foto's en bedrijfsgegevens.
 
@@ -52,7 +52,7 @@ In het magazijn staat bij Acties een lijst met stappen. Begin met je bedrijfsgeg
 ## Twee kanten
 
 - **Voorkant voor werkgevers**: de homepage (`thuis.js`), de vaste pagina's en het assortiment. Het menu en de knoppen gaan alleen over kerstpakketten geven.
-- **Kant voor medewerkers**: alleen via de link `#c-…` of een code op `#code`. Eerst de voordeur, dan de winkelstraat (`doos.js`). Daar staat geen menu voor werkgevers.
+- **Kant voor medewerkers**: alleen via de link `#c-…` of een code op `#code`. Eerst de voordeur, dan de vraag waar je van houdt, dan kiezen (`doos.js`). Daar staat geen menu voor werkgevers.
 
 Het tekenwerk staat in `straat.js` en `straat.css`, de vallende sneeuw en de sneeuw op de knoppen in `sneeuw.js`, de rest van de vormgeving in `stijl.css`. Een productsoort krijgt vanzelf een eigen winkel; welke foto in de etalage ligt, staat in `BORD` in `winkel.js`.
 

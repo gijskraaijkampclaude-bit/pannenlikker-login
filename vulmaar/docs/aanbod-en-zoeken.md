@@ -6,7 +6,7 @@ Onderzocht in december 2026. De sites van bol, Baymard en de concurrenten waren 
 
 Ongeveer dertien hoofdafdelingen: boeken, gaming/film/muziek, computer en elektronica, speelgoed en hobby, wonen en koken, sport en reizen, mooi en gezond, baby, dier, tuin en klussen, auto en fiets, mode, eten en drinken.
 
-Wij hebben twaalf winkels: eigen wens en cadeaukaart, chocolade en zoet, borrel en hartig, koffie en thee, drinken zonder alcohol, koken, keuken en tafel, wonen, verzorging en warmte, elektronica en werk, spelen en maken, buiten en klussen. Alles wat we niet hebben, zoals boeken, kleding in maten en spullen voor huisdieren, vraagt iemand als eigen wens. Zo blijft de inkoop te doen en is de keuze toch open.
+Wij hebben veertien winkels: eigen wens en cadeaukaart, chocolade en zoet, borrel en hartig, koffie en thee, drinken zonder alcohol, koken, keuken en tafel, wonen, verzorging en warmte, elektronica en werk, spelen en maken, buiten en klussen, voor kinderen, huisdieren. Alles wat we niet hebben, zoals boeken en kleding in maten, vraagt iemand als eigen wens. Zo blijft de inkoop te doen en is de keuze toch open.
 
 ## Zoeken: de lijst
 
@@ -23,7 +23,7 @@ Wij hebben twaalf winkels: eigen wens en cadeaukaart, chocolade en zoet, borrel 
 | Leeftijd en prijs in de zoekzin | `cadeau voor jongen van 8 onder 20 euro` | eigen idee | ja |
 | Iets uitsluiten | `snoep geen haribo` | eigen idee | ja |
 | Allergie in de zoekzin | `koek zonder noten` | eigen idee | alleen een waarschuwing: we beloven nooit dat iets veilig is |
-| Geen resultaat | `drop` | Baymard | medewerkers vragen het als eigen wens; op de open winkel een knop "Dit mis ik" |
+| Geen resultaat | `skibril` | Baymard | medewerkers vragen het als eigen wens; op de open winkel een knop "Dit mis ik" |
 | Past dit bij mijn apparaat? | `filmpje instax` | Baymard | nee, daarvoor is het assortiment te klein |
 
 ## Filteren en sorteren
@@ -32,6 +32,17 @@ Wij hebben twaalf winkels: eigen wens en cadeaukaart, chocolade en zoet, borrel 
 - Verder: soort en ondersoort, prijs, interesse, merk, dieet, past in mijn budget, door mij bewaard.
 - Achter elk filter staat hoeveel producten je overhoudt. Een filter dat niets oplevert, verdwijnt.
 - Sorteren op best passend, meest gekozen, prijs, leeftijd, naam en merk. "Meest gekozen" verschijnt pas als een product vijf keer is gekozen, zodat het nooit iets over één collega verraadt.
+
+## Kiezen
+
+Een medewerker met een paar vakjes wil geen tweehonderd producten doorzoeken. Daarom gaat het in deze volgorde:
+
+1. Eén vraag vooraf: waar word je blij van? Overslaan mag. Het antwoord blijft in de browser, de werkgever en wij zien het niet.
+2. **Voor jou**: per interesse tien producten uit verschillende groepen, zonder dingen die de hele doos in één keer vullen.
+3. **Kant-en-klaar**: sets die in het budget passen, en een voorstel op maat.
+4. **Alle winkels**: alles, met zoeken en filters.
+
+In het pakket staat bij elk product Ruil: dat toont wat erop lijkt en nog past. Zijn er vijf vakjes of minder over, dan staan er drie producten klaar die de doos vullen.
 
 ## Concurrenten
 
@@ -45,7 +56,7 @@ Gekeken naar kerstpakkettenidee.nl, feelingz.nl, kerstpakketten.nl, hetkerstcade
 | Cadeaukaarten, tijdschriften, belevenissen | een cadeaukaart voor elk aantal vakjes; de rest kan als eigen wens |
 | Goede doelen | alleen restbedrag naar de voedselbank |
 | Ook voor jubileum en verjaardag | elke actie heeft een eigen naam en datums; er is nog geen doorlopende verjaardagsactie |
-| Veel meer producten (één noemt 1500+) | 125 die we per stuk kunnen kopen, en een eigen wens voor al het andere |
+| Veel meer producten (één noemt 1500+) | 214 die we per stuk kunnen kopen, en een eigen wens voor al het andere |
 
 Wat we bij hen niet tegenkwamen en wel hebben: een hulp die je budget vult op leeftijd en interesses, kant-en-klare ideeën die je in één keer kiest, een maat of bestemming doorgeven, een bedankje aan de werkgever en een wensenlijst vanuit de zoekbalk.
 

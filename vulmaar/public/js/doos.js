@@ -1,7 +1,7 @@
 import { h, $, $$, api as roep, zet, meld, datum, formulier, vak, VAKJE, tijdlijn, meer } from './hulp.js';
-import { foto, stapper, productInfo, schapkast, vindIdeeen, toonIdee, toonKeuzehulp } from './winkel.js';
+import { foto, kaartje, stapper, productInfo, schapkast, vindIdeeen, idee, toonIdee, toonKeuzehulp, smakenVan, straatje } from './winkel.js';
+import { vooraan, maakVol, verwant, stelSamen } from './zoek.js';
 import { toonDialoog, sluitDialoog } from './dialoog.js';
-import { straatje } from './winkel.js';
 import { deurscherm, vakkendoos } from './straat.js';
 import { vlieg } from './sneeuw.js';
 
@@ -54,28 +54,67 @@ export async function toonDoos(el, pakket) {
 const doosVan = (items, map, budget, stand) => vakkendoos(items.flatMap(({ id, aantal, munten }) => { const p = map.get(id) ?? { id, naam: '' }, v = (munten ?? p.munten) / VAKJE, heel = id === 'wens' || id === 'kaart';
   return Array.from({ length: heel ? 1 : aantal }, () => ({ id, naam: id === 'wens' ? 'Eigen wens' : id === 'kaart' ? `€ ${aantal * VAKJE}` : p.naam, beeld: foto(p), vak: heel ? aantal * v : v })); }), budget / VAKJE, stand);
 
+// Waar je van houdt, onthoudt alleen dit tabblad. Je werkgever en wij zien het niet.
+const smaakla = (d) => `${drempel(d)}-smaak`;
+const leesSmaak = (d) => { try { return JSON.parse(sessionStorage.getItem(smaakla(d))); } catch { return null; } };
+const GEEN_SMAAK = ['borrel', 'huis', 'spel', 'koken'];
+const PANELEN = [['jou', 'Voor jou'], ['sets', 'Kant-en-klaar'], ['alles', 'Alle winkels']];
+
 function toonKiezen(el, d, api) {
   const bekend = new Set(d.producten.map((p) => p.id)), blijft = d.items.filter((i) => bekend.has(i.id));
   if (blijft.length < d.items.length) meld('Een product uit je pakket is niet meer leverbaar. Kies iets anders.');
-  const mand = maakMand(d.producten, d.budget, blijft), voornaam = d.naam.split(' ')[0], ideeen = vindIdeeen(d.themas, d.producten).filter((t) => t.som <= d.budget), magWens = mand.map.has('wens');
+  const mand = maakMand(d.producten, d.budget, blijft), voornaam = d.naam.split(' ')[0], ideeen = vindIdeeen(d.themas, d.producten).filter((t) => t.som <= d.budget).sort((a, b) => b.som - a.som), magWens = mand.map.has('wens'), kaart = mand.map.get('kaart');
+  const smaken = smakenVan(d.producten), naamVan = Object.fromEntries(smaken.map(([s, naam]) => [s, naam])), betaalbaar = d.producten.filter((p) => p.munten <= Math.max(10, d.budget * .6)); // vooraan staat niets dat de doos in één keer vult
+  let smaak = leesSmaak(d), paneel = 'jou'; const bewaarSmaak = (l) => { smaak = l; try { sessionStorage.setItem(smaakla(d), JSON.stringify(l)); } catch { /* dan alleen tot de pagina sluit */ } };
 
-  zet(el, h`${straatje(d.producten, h`<div>${afzender(d)}<h1>${voornaam}, vul je doos</h1><p>Je hebt <b>${vak(d.budget)}</b>. Kies uit de winkels${magWens ? ', vraag iets van een andere winkel' : ''}${mand.map.has('kaart') ? ' of zet een deel op een cadeaukaart' : ''}.</p></div>${tijdlijn(d)}`)}<section class="samenstellen">
-    <div class="snel scroll">${magWens && h`<button class="knop" data-doe="eigenwens">Vul een eigen wens in</button>`}<button class="knop tweede" data-doe="hulp">Help me kiezen</button>${ideeen.map((t) => h`<button class="snelkeus" data-doe="idee" data-id="${t.id}">${foto(t.l[0])}<span><b>${t.naam}</b><small>${vak(t.som)}</small></span></button>`)}</div>
-    <div class="kiesvlak"><div id="kast"></div><aside class="pakket" id="pakket" aria-label="Je pakket"></aside></div>
-    <div class="balk"><div id="balkstand"></div><button class="knop tweede" data-doe="toonpakket">Bekijk</button><button class="knop" data-doe="dicht">Doorgeven</button></div></section>`);
+  zet(el, h`${straatje(d.producten, h`<div>${afzender(d)}<h1 id="kiestitel" tabindex="-1"></h1><p id="kiestekst"></p></div>${tijdlijn(d)}`, '', true)}<section class="samenstellen">
+    <form id="smaakvraag" hidden></form>
+    <div id="kiezen"><nav class="keuzetabs" aria-label="Manieren om te kiezen">${PANELEN.filter(([k]) => k !== 'sets' || ideeen.length).map(([k, t]) => h`<button type="button" data-doe="paneel" data-id="${k}">${t}</button>`)}<button type="button" class="zoekknop" data-doe="zoeken"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></svg>Zoek</button></nav>
+    <div class="kiesvlak"><div class="kolom"><div id="p-jou"></div><div id="p-sets" hidden></div><div id="p-alles" hidden><div id="kast"></div></div></div><aside class="pakket" id="pakket" aria-label="Je pakket"></aside></div>
+    <div class="balk"><i id="balkvol" aria-hidden="true"></i><div id="balkstand"></div><button class="knop tweede" data-doe="toonpakket">Bekijk</button><button class="knop" data-doe="dicht">Doorgeven</button></div></div></section>`);
 
   let wacht, bezig = Promise.resolve(), vuil = false, bewaard = 'Je keuze wordt vanzelf bewaard.', nieuw = '';
   const knop = (p) => isWens(p) ? h`<button class="kies" data-doe="eigenwens" data-f="p-wens" aria-disabled="${!!mand.waarom(p) && !mand.aantal('wens')}">${mand.aantal('wens') ? 'Wijzig' : 'Vul in'}</button>` : stapper(p, mand.aantal(p.id), !mand.waarom(p));
-  const merk = () => $$('#schap .product').forEach((li) => li.classList.toggle('gekozen', mand.aantal(li.dataset.id) > 0));
+  const merk = () => $$('.kolom .product').forEach((li) => li.classList.toggle('gekozen', mand.aantal(li.dataset.id) > 0));
   const kast = schapkast($('#kast'), d.producten, { knop, na: merk, url: straatje.stand, eigen: magWens, past: (p) => mand.aantal(p.id) > 0 || !mand.waarom(p) });
-  const inhoud = () => { const over = mand.budget - mand.uit; return h`<h2>Je pakket</h2>${doosVan(mand.items(), mand.map, mand.budget, { nieuw })}<p class="stand" aria-live="polite"><span>${vak(mand.uit)} gevuld</span><b>${over ? `${vak(over)} over` : 'Je doos is vol'}</b></p>
-    ${mand.items().length ? h`<ul class="regels">${mand.items().map((i) => regel(mand.map.get(i.id), i.aantal, h`${vak(i.aantal * mand.map.get(i.id).munten)}<button class="link" data-doe="${i.id === 'wens' ? 'wensweg' : 'min'}" data-id="${i.id}" data-f="l-${i.id}" aria-label="Haal ${mand.map.get(i.id).naam} weg">Haal weg</button>`, i.opmerking))}</ul>` : h`<p class="leegte">Nog niets gekozen. Je eerste keuze valt zo in de doos.</p>`}
-    <button class="knop groot breed" data-doe="dicht" data-sluit data-f="dicht">Keuze doorgeven</button>${over > 4 && h`<button class="link" data-doe="hulp" data-f="hulp">Stel iets voor van ${vak(over)}</button>`}<p class="klein bewaard">${bewaard}</p>`; };
+
+  // De vraag vooraf: waar houd je van? Daarna staat het passende vooraan.
+  const kop = (vraagt) => {
+    $('#kiestitel').textContent = vraagt ? `${voornaam}, waar word je blij van?` : `${voornaam}, vul je doos`;
+    $('#kiestekst').innerHTML = vraagt ? h`Kies er een paar. Dan leggen we de juiste cadeaus vooraan.` : h`Je hebt <b>${vak(d.budget)}</b>. Kies wat je leuk vindt en geef het daarna door.`;
+    $('.winkelstraat .tijdlijn').hidden = vraagt; $('#smaakvraag').hidden = !vraagt; $('#kiezen').hidden = vraagt; $('.rijtje').hidden = vraagt || paneel !== 'alles';
+  };
+  const vraagSmaak = () => {
+    const f = $('#smaakvraag');
+    f.innerHTML = h`<fieldset class="smaken"><legend class="sr">Waar word je blij van?</legend>${smaken.map(([s, naam, p]) => h`<label><input type="checkbox" name="smaak" value="${s}" ${smaak?.includes(s) ? h`checked` : ''}>${foto(p)}<span>${naam}</span></label>`)}</fieldset><div class="smaakbalk"><button class="knop groot" type="submit"></button><button class="link" type="button" data-doe="slaover">Laat me gewoon rondkijken</button></div>`;
+    const stand = () => { const n = $$(':checked', f).length; $('[type=submit]', f).textContent = n ? `Laat zien wat erbij past` : 'Kies er minstens één'; $('[type=submit]', f).ariaDisabled = String(!n); };
+    f.onchange = stand; stand(); kop(true); f.onsubmit = (e) => { e.preventDefault(); const l = $$(':checked', f).map((x) => x.value); if (l.length) klaarMetSmaak(l); };
+  };
+  const klaarMetSmaak = (l) => { bewaarSmaak(l); toonJou(); toonSets(); kop(false); naar('jou'); scrollTo(0, 0); $('#kiestitel').focus({ preventScroll: true }); };
+  const eigenkeus = () => (magWens || kaart) && h`<section class="planken eigenkeus"><h2>Liever zelf bepalen?</h2><ul>${magWens && h`<li class="product" data-id="wens">${foto(mand.map.get('wens'))}<div><b>Iets van een andere winkel</b><p>Geef de link en de prijs. Wij kopen het voor je, vanaf 3 vakjes.</p><span class="actie"></span></div></li>`}${kaart && h`<li class="product" data-id="kaart">${foto(kaart)}<div><b>Een deel op een cadeaukaart</b><p>Elk vakje is € 5 op je VVV Cadeaukaart.</p><span class="actie"></span></div></li>`}</ul></section>`;
+  const toonJou = () => {
+    const eigen = smaak?.length > 0, lijst = (eigen ? smaak : GEEN_SMAAK).filter((s) => naamVan[s]), gehad = new Set();
+    const planken = lijst.map((s) => { const l = vooraan(betaalbaar.filter((p) => !gehad.has(p.id)), s, lijst); l.forEach((p) => gehad.add(p.id)); return [s, l]; }).filter(([, l]) => l.length);
+    $('#p-jou').innerHTML = h`<div class="smaakrij">${eigen ? h`<span>Je houdt van</span>${lijst.map((s) => h`<b>${naamVan[s]}</b>`)}` : h`<span>Vertel waar je van houdt, dan zoeken wij mee.</span>`}<button class="link" data-doe="smaak">${eigen ? 'Wijzig' : 'Vertel het ons'}</button></div>
+      ${planken.map(([s, l]) => h`<section class="planken"><div class="kop"><h2>${naamVan[s]}</h2><button class="link" data-doe="meer" data-id="${s}">Toon alle ${smaken.find(([x]) => x === s)[3]}<span class="sr"> bij ${naamVan[s]}</span></button></div><ul class="schap plank">${l.map((p) => kaartje(p, ''))}</ul></section>`)}${eigenkeus()}`;
+  };
+  const toonSets = () => { const past = (t) => t.l.filter((p) => (smaak ?? []).some((s) => s === 'kind' ? p.categorie === 'Voor kinderen' : p.interesse.split(' ').includes(s))).length / t.l.length; $('#p-sets').innerHTML = h`<div class="tip"><div><b>Laat ons iets samenstellen</b><p>${smaak?.length ? `We letten op waar je van houdt en op je ${vak(d.budget)}.` : `We vullen je ${vak(d.budget)} met een mix uit alle winkels.`}</p></div><button class="knop" data-doe="verras">Stel iets samen</button><button class="link" data-doe="hulp">Ik kies voor iemand anders</button></div><ul class="ideeen sets">${[...ideeen].sort((a, b) => past(b) - past(a)).map(idee)}</ul>`; };
+  const naar = (k) => {
+    paneel = k; for (const [x] of PANELEN) $(`#p-${x}`).hidden = x !== k;
+    $$('.keuzetabs [data-id]').forEach((b) => { b.dataset.id === k ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'); }); $('.rijtje').hidden = k !== 'alles'; bij();
+  };
+
+  const inhoud = () => {
+    const over = mand.budget - mand.uit, items = mand.items(), vol = items.length && over > 0 && over <= 5 * VAKJE ? maakVol(d.producten.filter((p) => !mand.aantal(p.id)), over, smaak ?? []) : [];
+    return h`<h2>Je pakket</h2>${doosVan(items, mand.map, mand.budget, { nieuw })}<p class="stand" aria-live="polite"><span>${vak(mand.uit)} gevuld</span><b>${over ? `${vak(over)} over` : 'Je doos is vol'}</b></p>
+    ${items.length ? h`<ul class="regels">${items.map((i) => { const p = mand.map.get(i.id); return regel(p, i.aantal, h`${vak(i.aantal * p.munten)}<span class="doen">${!p.soort && h`<button class="link" data-doe="ruil" data-id="${i.id}" data-f="r-${i.id}" aria-label="Ruil ${p.naam}">Ruil</button>`}<button class="link" data-doe="${i.id === 'wens' ? 'wensweg' : 'min'}" data-id="${i.id}" data-f="l-${i.id}" aria-label="Haal ${p.naam} weg">Haal weg</button></span>`, i.opmerking); })}</ul>` : h`<p class="leegte">Nog niets gekozen. Je eerste keuze valt zo in de doos.</p>`}
+    ${vol.length > 0 && h`<div class="maakvol"><h3>Dit past er nog bij</h3><ul>${vol.map((p) => h`<li><button data-doe="plus" data-id="${p.id}" data-f="v-${p.id}">${foto(p)}<span>${p.naam}<small>${vak(p.munten)}</small></span><i aria-hidden="true">+</i></button></li>`)}</ul></div>`}
+    <button class="knop groot breed" data-doe="dicht" data-sluit data-f="dicht">Keuze doorgeven</button><p class="klein bewaard">${bewaard}</p>`; };
   const bij = () => {
     zet($('#pakket'), inhoud()); if ($('#dialoog').open && $('#inpakket')) zet($('#inpakket'), inhoud());
     const n = mand.items().reduce((x, i) => x + (i.id === 'wens' || i.id === 'kaart' ? 1 : i.aantal), 0);
-    $('#balkstand').innerHTML = h`<b>${mand.budget - mand.uit ? `${vak(mand.budget - mand.uit)} over` : 'Je doos is vol'}</b><small>${meer(n, 'product', 'producten')}</small>`;
-    $$('#schap .product').forEach((li) => { const p = mand.map.get(li.dataset.id); zet($('.actie', li), knop(p)); }); merk(); nieuw = '';
+    $('#balkstand').innerHTML = h`<b>${mand.budget - mand.uit ? `${vak(mand.budget - mand.uit)} over` : 'Je doos is vol'}</b><small>${meer(n, 'product', 'producten')}</small>`; $('#balkvol').style.width = `${mand.uit / mand.budget * 100}%`;
+    $$('.kolom .product').forEach((li) => { const p = mand.map.get(li.dataset.id); zet($('.actie', li), knop(p)); }); merk(); nieuw = '';
   };
   const zeg = (t) => { bewaard = t; $$('.bewaard').forEach((b) => { b.textContent = t; }); };
   const bewaar = () => {
@@ -88,8 +127,13 @@ function toonKiezen(el, d, api) {
   const wijzig = () => { vuil = true; bewaard = 'Bewaren…'; clearTimeout(wacht); wacht = setTimeout(bewaar, 500); bij(); };
   // Een voorstel gaat er in zolang het past; wat niet meer past, melden we.
   const neem = (l) => { const niet = l.filter((p) => mand.plus(p.id)); if (niet.length < l.length) wijzig(); meld(!niet.length ? `${meer(l.length, 'product', 'producten')} in je pakket gezet.` : niet.length === l.length ? 'Dit past niet meer in je doos. Haal eerst iets anders uit je pakket.' : `Niet alles paste nog in je doos. ${niet.map((p) => p.naam).join(', ')} zit er niet bij.`); };
-  bij();
+  const vrij = () => { const over = mand.budget - mand.uit; if (!over) meld('Je doos is vol. Haal eerst iets uit je pakket.'); return over; }, nogNiet = () => d.producten.filter((p) => !mand.aantal(p.id));
+  const zoekZelf = (filter) => { naar('alles'); kast.zet(filter); };
+  toonJou(); toonSets(); naar('jou'); smaak === null && !blijft.length && smaken.length > 3 ? vraagSmaak() : kop(false);
   return { weg: () => { if (vuil) bewaar(); }, kast, doe: {
+    paneel: (k) => naar(k), smaak: () => { vraagSmaak(); scrollTo(0, 0); $('#kiestitel').focus({ preventScroll: true }); }, slaover: () => klaarMetSmaak(smaak ?? []),
+    meer: (s) => zoekZelf(s === 'kind' ? { cat: 'Voor kinderen' } : { interesse: new Set([s]) }),
+    zoeken() { naar('alles'); $('#kzoek').focus({ preventScroll: true }); $('#kast').scrollIntoView({ block: 'start' }); },
     plus(id, k) {
       if (id === 'wens') return this.eigenwens();
       const w = mand.plus(id); if (w) return meld(w); nieuw = id;
@@ -97,11 +141,22 @@ function toonKiezen(el, d, api) {
     },
     min(id) { mand.min(id); wijzig(); },
     wensweg() { mand.zet('wens', 0); wijzig(); },
+    // Ruilen kan in één keer: het nieuwe product mag zoveel kosten als het oude plus wat je nog over hebt.
+    ruil(id) {
+      const oud = mand.map.get(id), ruimte = mand.budget - mand.uit + oud.munten, l = verwant(oud, nogNiet().filter((p) => p.munten <= ruimte), 6);
+      toonDialoog(h`<h2 id="dialoogtitel">Ruil ${oud.naam}</h2><p>${l.length ? `Dit lijkt erop en past in je doos. Je hebt er ${vak(ruimte)} voor.` : 'Er is niets vergelijkbaars dat nog past.'}</p><ul class="regels">${l.map((p) => h`<li>${foto(p)}<span><small>${p.merk}</small>${p.naam}<small>${vak(p.munten)}</small></span><span class="rechts"><button class="mini" data-ruil="${p.id}" aria-label="Neem ${p.naam}">Neem deze</button></span></li>`)}</ul><button class="link" id="ruilzelf">Zoek zelf verder</button>`);
+      $$('[data-ruil]').forEach((b) => { b.onclick = () => { mand.min(id); mand.plus(b.dataset.ruil); nieuw = b.dataset.ruil; sluitDialoog(); wijzig(); meld('Geruild.'); }; });
+      $('#ruilzelf').onclick = () => { sluitDialoog(); zoekZelf({ cat: oud.categorie }); };
+    },
     eigenwens(q) { if (!mand.aantal('wens') && mand.waarom(mand.map.get('wens'))) return meld('Voor een eigen wens heb je minstens 3 lege vakjes nodig. Haal eerst iets uit je pakket.'); vraagWens(mand, q, () => { nieuw = 'wens'; wijzig(); meld('Je wens zit in je pakket.'); }); },
     bekijk(id) { const p = mand.map.get(id), w = mand.waarom(p); toonDialoog(productInfo(p, isWens(p) ? h`<button class="knop" data-doe="eigenwens" data-sluit>${mand.aantal(id) ? 'Wijzig je wens' : 'Vul je wens in'}</button>` : w ? h`<p class="klein">${w}</p>` : h`<button class="knop" data-doe="plus" data-id="${id}" data-sluit>Kies dit product</button>`, d.producten)); },
     toonpakket: () => toonDialoog(h`<div id="inpakket" class="pakket los">${inhoud()}</div>`),
     idee: (id) => toonIdee(ideeen.find((t) => t.id === id), neem),
-    hulp: () => { const over = mand.budget - mand.uit; if (!over) return meld('Je doos is vol. Haal eerst iets uit je pakket.'); toonKeuzehulp(d.producten.filter((p) => !mand.aantal(p.id)), { budget: over, neem, filter: kast.zet }); },
+    verras() {
+      const over = vrij(); if (!over) return; const maak = () => stelSamen(nogNiet(), over, { interesses: smaak ?? [] });
+      const toon = () => { const l = maak(); if (!l.length) return meld('Er past niets meer in je doos.'); toonIdee({ naam: 'Ons voorstel', tekst: `Samen ${vak(l.reduce((n, p) => n + p.munten, 0))}. Je kunt daarna alles nog ruilen.`, l }, neem, toon); }; toon();
+    },
+    hulp: () => { const over = vrij(); if (over) toonKeuzehulp(nogNiet(), { budget: over, neem, filter: zoekZelf }); },
     dicht: () => doorgeven(el, d, mand, bewaar, api),
   } };
 }

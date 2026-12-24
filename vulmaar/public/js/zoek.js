@@ -158,6 +158,21 @@ export function maakZoeker(producten) {
 export const verwant = (p, producten, n = 4) => producten.filter((x) => x.id !== p.id && x.over !== 0 && !x.soort).map((x) => [x, (x.groep === p.groep ? 3 : 0) + (x.categorie === p.categorie ? 1 : 0) + x.interesse.split(' ').filter((i) => p.interesse.split(' ').includes(i)).length * 1.5 - Math.abs(x.munten - p.munten) / 30 - Math.abs(Math.min(x.van, 18) - Math.min(p.van, 18)) / 6])
   .sort((a, b) => b[1] - a[1]).slice(0, n).map(([x]) => x);
 
+/** De producten die vooraan staan bij een interesse: om en om uit elke groep, en eerst wat bij meer interesses past.
+ *  Speelgoed staat alleen bij 'kind', anders krijgt wie van spelletjes houdt badeendjes te zien. */
+export function vooraan(producten, smaak, alle = [], n = 10) {
+  const hoort = (p, s) => s === 'kind' ? p.categorie === 'Voor kinderen' : p.categorie !== 'Voor kinderen' && p.interesse.split(' ').includes(s), groepen = new Map();
+  producten.filter((p) => p.over !== 0 && !p.soort && hoort(p, smaak)).map((p) => [p, alle.filter((s) => hoort(p, s)).length + (p.interesse.split(' ')[0] === smaak ? .5 : 0)]).sort((a, b) => b[1] - a[1])
+    .forEach(([p]) => groepen.set(p.groep, [...(groepen.get(p.groep) ?? []), p]));
+  const uit = []; for (let i = 0; uit.length < n && [...groepen.values()].some((g) => g[i]); i++) for (const g of groepen.values()) if (g[i] && uit.length < n) uit.push(g[i]);
+  return uit;
+}
+/** Drie producten die de laatste vakjes zo goed mogelijk vullen, elk uit een andere groep. */
+export function maakVol(producten, over, smaak = []) {
+  const punt = (p) => p.munten / over * 3 + Math.min(1, p.interesse.split(' ').filter((i) => smaak.includes(i)).length) * 2, gehad = new Set();
+  return producten.filter((p) => p.over !== 0 && !p.soort && p.munten <= over).sort((a, b) => punt(b) - punt(a)).filter((p) => !gehad.has(p.groep) && gehad.add(p.groep)).slice(0, 3);
+}
+
 /** Stelt een gevarieerd pakket samen dat het budget zo goed mogelijk benut. toeval: functie die 0 tot 1 geeft. */
 export function stelSamen(producten, budget, { interesses = [], leeftijd } = {}, toeval = Math.random) {
   const kan = producten.filter((p) => p.over !== 0 && p.munten <= budget && p.categorie !== 'Eigen wens en cadeaukaart' && (!leeftijd || past(p, leeftijd)));

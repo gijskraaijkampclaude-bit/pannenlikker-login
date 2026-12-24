@@ -36,7 +36,7 @@ export const stapper = (p, n, kan) => p.over === 0 && !n ? h`<span class="op">Ui
 export const ETEN = ['Chocolade en zoet', 'Borrel en hartig', 'Koffie en thee', 'Drinken zonder alcohol', 'Koken'];
 const ETIKET = [['inhoud', 'Inhoud'], ['ingredienten', 'Ingrediënten'], ['allergenen', 'Allergenen'], ['voeding', 'Voedingswaarde per 100 g of ml'], ['bewaren', 'Bewaren']];
 // Wat we niet zeker weten, zeggen we erbij. Zolang het etiket niet is nagekeken, vullen we niets in.
-const etiket = (p) => { const eten = ETEN.includes(p.categorie), bekend = [...(eten ? ETIKET : []), ['waarschuwing', 'Waarschuwing'], ['fabrikant', 'Fabrikant of importeur']].filter(([k]) => p[k]), kind = p.van < 14 && !eten && p.categorie !== EIGEN || p.groep === 'Voor kinderen';
+const etiket = (p) => { const eten = ETEN.includes(p.categorie), bekend = [...(eten ? ETIKET : []), ['waarschuwing', 'Waarschuwing'], ['fabrikant', 'Fabrikant of importeur']].filter(([k]) => p[k]), kind = p.van < 14 && !eten && p.categorie !== EIGEN || p.categorie === 'Voor kinderen';
   return h`${bekend.map(([k, t]) => h`<dt>${t}</dt><dd>${p[k]}</dd>`)}${!p.gecontroleerd && p.categorie !== EIGEN && h`<dt>Etiket</dt><dd>${eten ? 'Ingrediënten, allergenen en fabrikant zijn nog niet bevestigd. Heb je een allergie? Wacht op de gecontroleerde gegevens en lees de verpakking.' : `De gegevens van de fabrikant${kind ? ' en de waarschuwingen voor kinderen' : ''} zijn nog niet bevestigd.`}</dd>`}`; };
 export const productInfo = (p, knop = '', alle = []) => h`<div class="info">${foto(p, true)}<div><p class="merk">${merknaam(p)}</p><h2 id="dialoogtitel">${p.naam}</h2><p>${p.omschrijving}</p><p class="prijs">${p.soort === 'wens' ? 'Vanaf 3 vakjes, je kiest zelf' : vak(p.munten)}</p><div class="rij">${knop}${hartje(p)}</div>
   ${!p.soort && h`<dl><dt>Leeftijd</dt><dd>${jaren([p.van, p.tot])}${p.van < 18 && !ETEN.includes(p.categorie) && '. Dit is een richtlijn, kijk op de verpakking.'}</dd>${etiket(p)}${p.labels && h`<dt>Geschikt voor</dt><dd>${labels(p).map((l) => LABEL[l] ?? l).join(', ')}</dd>`}${p.over !== null && h`<dt>Nog beschikbaar</dt><dd>${p.over}</dd>`}${p.vraag && h`<dt>Bij het doorgeven vragen we</dt><dd>${p.vraag}${p.opties && ` ${p.opties.split('|').join(', ')}`}</dd>`}</dl>
@@ -173,13 +173,19 @@ export function schapkast(el, producten, { knop = () => '', past, start = '', na
 }
 
 // --- de winkelstraat --------------------------------------------------------
-const BORD = { 'Chocolade en zoet': 'merci', 'Borrel en hartig': 'noten', 'Koffie en thee': 'de-bonen', 'Drinken zonder alcohol': 'marshmallow', Koken: 'bertolli', 'Keuken en tafel': 'gietijzer', Wonen: 'yankee', 'Verzorging en warmte': 'plaid', 'Elektronica en werk': 'jbl', 'Spelen en maken': 'puzzel', 'Buiten en klussen': 'wandelthermos' };
+const BORD = { 'Chocolade en zoet': 'merci', 'Borrel en hartig': 'noten', 'Koffie en thee': 'de-bonen', 'Drinken zonder alcohol': 'marshmallow', Koken: 'bertolli', 'Keuken en tafel': 'gietijzer', Wonen: 'yankee', 'Verzorging en warmte': 'plaid', 'Elektronica en werk': 'jbl', 'Spelen en maken': 'puzzel', 'Buiten en klussen': 'wandelthermos', 'Voor kinderen': 'konijn', Huisdieren: 'hondenspeeltjes' };
 /** Elke productsoort is een winkel. Een klik filtert het schap eronder. */
-export function straatje(producten, kop, onder = '') {
+export function straatje(producten, kop, onder = '', dicht = false) {
   const soorten = [...new Set(producten.map((p) => p.categorie))].map((c) => [c, producten.find((p) => p.id === BORD[c] && p.categorie === c) ?? producten.find((p) => p.categorie === c)]);
-  return h`<section class="winkelstraat">${vlokken(.7)}<div class="binnen"><div class="kopje">${kop}</div>${onder}<div class="rijtje" role="group" aria-label="Winkels, kies een soort">${soorten.map(([c, p], i) => h`<button type="button" data-doe="soort" data-id="${c}" aria-pressed="false">${pand(i, c, foto(p))}</button>`)}</div></div><i class="grond"></i></section>`;
+  return h`<section class="winkelstraat">${vlokken(.7)}<div class="binnen"><div class="kopje">${kop}</div>${onder}<div class="rijtje" ${dicht ? h`hidden` : ''} role="group" aria-label="Winkels, kies een soort">${soorten.map(([c, p], i) => h`<button type="button" data-doe="soort" data-id="${c}" aria-pressed="false">${pand(i, c, foto(p))}</button>`)}</div></div><i class="grond"></i></section>`;
 }
 straatje.stand = (s) => { const c = new URLSearchParams(s).get('cat') ?? ''; $$('.rijtje button').forEach((b) => { b.ariaPressed = String(b.dataset.id === c); }); };
+
+// --- waar iemand van houdt --------------------------------------------------
+export const SMAKEN = { ...INTERESSES, kind: 'Kinderen in huis' };
+const SMAAKFOTO = { koken: 'gietijzer', borrel: 'noten', koffie: 'cappuccino', spel: 'monopoly', tech: 'koptelefoon', muziek: 'jbl', lezen: 'notitieboek', creatief: 'aquarel', sport: 'fietstas', buiten: 'wandelthermos', tuin: 'jeudeboules', klus: 'klusset', rust: 'kneipp', huis: 'plaid', dier: 'hondenspeeltjes', kind: 'konijn' };
+/** Alleen smaken met genoeg keus: [sleutel, naam, product voor de foto, aantal]. */
+export const smakenVan = (producten) => Object.entries(SMAKEN).map(([s, naam]) => { const l = producten.filter((p) => !p.soort && (s === 'kind' ? p.categorie === 'Voor kinderen' : p.interesse.split(' ').includes(s))); return [s, naam, l.find((p) => p.id === SMAAKFOTO[s]) ?? l[0], l.length]; }).filter(([, , , n]) => n > 3);
 
 // --- ideeën en keuzehulp ---------------------------------------------------
 export const vindIdeeen = (themas, producten) => { const m = new Map(producten.map((p) => [p.id, p])); return themas.map((t) => { const l = t.items.map((x) => m.get(x)).filter((p) => p && p.over !== 0); return { ...t, l, som: l.reduce((n, p) => n + p.munten, 0) }; }).filter((t) => t.l.length > 1); };
@@ -187,8 +193,9 @@ export const idee = (t) => h`<li><button class="idee" data-doe="idee" data-id="$
 const setje = (l) => h`<ul class="regels">${l.map((p) => h`<li>${foto(p)}<span><small>${merknaam(p)}</small>${p.naam}</span><span class="rechts"><b>${vak(p.munten)}</b></span></li>`)}</ul><p class="stand"><span>${meer(l.length, 'product', 'producten')}</span><b>${vak(l.reduce((n, p) => n + p.munten, 0))}</b></p>`;
 
 /** neem(producten) zet een voorstel in het pakket. Zonder neem (openbare winkel) is het alleen kijken. */
-export function toonIdee(t, neem) {
-  toonDialoog(h`<h2 id="dialoogtitel">${t.naam}</h2><p>${t.tekst}</p>${setje(t.l)}${neem ? h`<button class="knop breed" id="neem">Zet in mijn pakket</button>` : h`<p class="klein">Je team kan dit in één keer kiezen, als het in het budget past.</p>`}`);
+export function toonIdee(t, neem, anders) {
+  toonDialoog(h`<h2 id="dialoogtitel">${t.naam}</h2><p>${t.tekst}</p>${setje(t.l)}${neem ? h`<button class="knop breed" id="neem">Zet in mijn pakket</button>${anders && h`<button class="knop tweede breed" id="anders">Doe een ander voorstel</button>`}` : h`<p class="klein">Je team kan dit in één keer kiezen, als het in het budget past.</p>`}`);
+  if (anders) $('#anders').onclick = anders;
   if (neem) $('#neem').onclick = () => { sluitDialoog(); neem(t.l); };
 }
 export function toonKeuzehulp(producten, { budget, neem, filter }) {

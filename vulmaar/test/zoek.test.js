@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PRODUCTEN, THEMAS } from '../kern/producten.js';
-import { maakZoeker, begrijp, stam, afstand, stelSamen, past, verwant } from '../public/js/zoek.js';
+import { maakZoeker, begrijp, stam, afstand, stelSamen, past, verwant, vooraan, maakVol } from '../public/js/zoek.js';
 
 const z = maakZoeker(PRODUCTEN), ids = (q) => z.suggesties(q).producten.map((p) => p.id), eerste = (q) => ids(q)[0];
 
@@ -43,4 +43,12 @@ test('een voorstel blijft binnen budget en leeftijd', () => {
 test('ideeën en verwante producten bestaan', () => {
   const bekend = new Set(PRODUCTEN.map((p) => p.id)); assert.deepEqual(THEMAS.flatMap((t) => t.items).filter((x) => !bekend.has(x)), []);
   assert.ok(PRODUCTEN.every((p) => p.van <= p.tot && p.groep && verwant(p, PRODUCTEN).length === 4));
+});
+test('wat vooraan staat past bij je interesse en is gevarieerd', () => {
+  const l = vooraan(PRODUCTEN, 'koken', ['koken', 'koffie']); assert.equal(l.length, 10); assert.ok(l.every((p) => p.interesse.includes('koken'))); assert.ok(new Set(l.map((p) => p.groep)).size >= 4);
+  assert.ok(vooraan(PRODUCTEN, 'spel').every((p) => p.categorie !== 'Voor kinderen'), 'speelgoed staat alleen bij kinderen'); assert.ok(vooraan(PRODUCTEN, 'kind').every((p) => p.categorie === 'Voor kinderen'));
+});
+test('de laatste vakjes: hoogstens drie producten die nog passen', () => {
+  for (const over of [5, 10, 15, 25]) { const l = maakVol(PRODUCTEN, over, ['koffie']); assert.equal(l.length, 3); assert.ok(l.every((p) => p.munten <= over && !p.soort)); assert.ok(l.some((p) => p.munten === over)); assert.equal(new Set(l.map((p) => p.groep)).size, 3); }
+  assert.deepEqual(maakVol(PRODUCTEN, 0), []);
 });
