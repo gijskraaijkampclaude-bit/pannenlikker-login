@@ -2,7 +2,7 @@
 import { maakDienst } from './kern/dienst.js';
 import { vulVoorbeeld, VOORBEELD } from './kern/voorbeeld.js';
 
-const VERSIE = 2; // ophogen als oude demogegevens niet meer passen: dan begint de demo opnieuw
+const VERSIE = 3; // ophogen als oude demogegevens niet meer passen: dan begint de demo opnieuw
 
 // Node's scrypt bestaat hier niet, en webcrypto werkt niet synchroon. Voor een demo op je eigen apparaat is dit genoeg.
 function sha256(tekst) {
