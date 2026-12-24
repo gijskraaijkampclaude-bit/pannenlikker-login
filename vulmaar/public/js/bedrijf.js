@@ -1,5 +1,6 @@
 import { h, rauw, $, $$, api, zet, meld, euro, datum, meer, formulier, prijs, tijdlijn, kopieer, verklein, voluit, DEMO } from './hulp.js';
 import { vraag, toonDialoog, sluitDialoog } from './dialoog.js';
+import { skyline } from './straat.js';
 import { offertePapier, factuurstand, doePrint } from './papier.js';
 
 export const STATUS = { concept: 'Concept', ingediend: 'Ingediend', open: 'Open', gesloten: 'Gesloten', ingekocht: 'Wordt ingepakt', afgerond: 'Verzonden' };
@@ -20,7 +21,7 @@ export async function toonGegevens(el) {
 
 export async function toonBedrijf(el, ik) {
   const l = await api('acties');
-  zet(el, h`<section class="blad">${bedrijfstabs('bedrijf')}<div class="kop"><div><h1>${ik.naam}</h1><p>Elke actie is één moment waarop je team een pakket kiest.</p></div><a class="knop" href="#nieuw">Nieuwe actie</a></div>
+  zet(el, h`<section class="paginakop"><div><div><h1>${ik.naam}</h1><p>Elke actie is één moment waarop je team een pakket kiest.</p></div>${l.length > 0 && h`<a class="knop groot" href="#nieuw">Nieuwe actie</a>`}</div>${skyline}</section><section class="blad">${bedrijfstabs('bedrijf')}
     ${l.length ? h`<ul class="acties">${l.map((a) => h`<li><a href="#actie-${a.id}"><span><b>${a.naam}</b><small>${prijs(a.budget, a.eenheid)} per persoon, sluit ${datum(a.deadline, true)}, bezorgd ${datum(a.bezorgd, true)}</small></span><span>${voortgang(a.kosten.klaar, a.kosten.aantal)}<small>${a.kosten.klaar} van ${a.kosten.aantal} klaar</small></span>${vlag(a.status)}</a></li>`)}</ul>`
       : h`<div class="leeg"><h2>Maak je eerste actie</h2><p>Kies een budget en je datums, en voeg daarna je team toe. Je zit nergens aan vast tot je akkoord geeft op de offerte.</p><a class="knop" href="#nieuw">Nieuwe actie</a></div>`}</section>`);
 }
@@ -86,7 +87,7 @@ export async function toonActie(el, id) {
       ${a.akkoord && h`<p class="uitleg goed">Akkoord gegeven door ${a.akkoord.naam} op ${voluit(a.akkoord.op)}. <a href="#offerte-${a.id}">Bekijk de offerte</a></p>`}
       ${a.status === 'open' && demohint('De uitnodigingen staan bij Mail, bovenaan. Open er een en kies een pakket als medewerker.', 'post', 'Bekijk de mail')}
       <div class="tweekolom"><div>
-        <div class="kop"><h2>Je team</h2><p>${k.klaar} van ${k.aantal} klaar</p></div>${voortgang(k.klaar, k.aantal)}
+        <div class="kop"><h2>Je team</h2><p>${k.klaar} van ${k.aantal} klaar</p></div>${k.aantal > 0 && k.aantal <= 250 ? h`<div class="team"><div class="raampjes" role="img" aria-label="${k.klaar} van ${k.aantal} klaar. Elk verlicht raam is een collega die klaar is.">${Array.from({ length: k.aantal }, (_, i) => h`<i class="${i < k.klaar ? 'aan' : ''}"></i>`)}</div></div>` : voortgang(k.klaar, k.aantal)}
         ${kan() && h`<form id="voeg1" class="inlijn"><div class="veld"><label for="n1">Naam</label><input id="n1" name="naam" autocomplete="off" required></div><div class="veld"><label for="e1">E-mailadres (mag leeg)</label><input id="e1" name="email" type="email" autocomplete="off" data-uitleg="Vul een adres in zoals naam@bedrijf.nl."></div><div class="veld kort"><label for="b1">Budget</label><input id="b1" name="budget" type="number" min="5" max="1000" placeholder="${a.budget}" data-uitleg="5 tot 1000"></div><button class="knop" type="submit">Toevoegen</button></form>
         <details><summary>Of plak een hele lijst</summary><form id="voeg"><div class="veld"><label for="lijst">Eén persoon per regel: naam, e-mailadres, eigen budget</label><textarea id="lijst" name="lijst" rows="5" placeholder="Sanne Vos, sanne@bedrijf.nl, 75" required></textarea><small>Plakken uit Excel kan ook. E-mailadres en budget mag je weglaten.</small></div><button class="knop tweede" type="submit">Lijst toevoegen</button></form></details>`}
         ${k.aantal > 0 && h`<div class="zoekrij"><label class="zoek"><span class="sr">Zoek een medewerker</span><input id="zoekm" type="search" placeholder="Zoek op naam" value="${zoek}"></label>${links && h`<button class="link" data-doe="allelinks">Kopieer alle links</button>${!DEMO && h`<button class="link" data-doe="print">Print kaartjes</button>`}`}</div>

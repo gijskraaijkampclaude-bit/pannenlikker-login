@@ -1,6 +1,7 @@
 import { h, $, $$, api, prijs, meld, zet, meer, DEMO } from './hulp.js';
 import { maakZoeker, rangschik, past as opLeeftijd, LEEFTIJDEN, antwoord, verwant, stelSamen } from './zoek.js';
 import { toonDialoog, sluitDialoog } from './dialoog.js';
+import { pand } from './straat.js';
 
 const bron = (p) => !p.foto_v ? `foto/${p.id}.webp` : DEMO ? DEMO.foto(p.id) : `eigenfoto/${p.id}?${p.foto_v}`;
 export const foto = (p, groot) => h`<span class="foto"><img src="${bron(p)}" alt="" width="480" height="480" ${groot ? '' : h`loading="lazy"`} decoding="async"></span>`;
@@ -164,6 +165,15 @@ export function schapkast(el, producten, { eenheid, knop = () => '', past, start
   teken();
   return { teken, zet: (nieuw) => { f = { ...LEEG(), ...nieuw }; veld.value = f.q; teken(true); el.scrollIntoView({ block: 'start' }); } };
 }
+
+// --- de winkelstraat --------------------------------------------------------
+const BORD = { 'Chocolade en zoet': 'tony-melk', 'Borrel en hartig': 'old-amsterdam', 'Koffie en thee': 'de-bonen', 'Keuken en tafel': 'gietijzer', Wonen: 'bolsius', Verzorging: 'zeep', Elektronica: 'koptelefoon', Thuiswerken: 'laptopstandaard', 'Spellen en puzzels': 'puzzel', Speelgoed: 'lego', 'Boeken en schrijven': 'kookboek', Sport: 'yogamat', 'Buiten en onderweg': 'thermosbeker', 'Cadeaukaarten en uitjes': 'vvv25' };
+/** Elke productsoort is een winkel. Een klik filtert het schap eronder. */
+export function straatje(producten, kop, onder = '') {
+  const soorten = [...new Set(producten.map((p) => p.categorie))].map((c) => [c, producten.find((p) => p.id === BORD[c] && p.categorie === c) ?? producten.find((p) => p.categorie === c)]);
+  return h`<section class="winkelstraat"><div class="binnen"><div class="kopje">${kop}</div>${onder}<div class="rijtje" role="group" aria-label="Winkels, kies een soort">${soorten.map(([c, p], i) => h`<button type="button" data-doe="soort" data-id="${c}" aria-pressed="false">${pand(i, c, foto(p))}</button>`)}</div></div><i class="grond"></i></section>`;
+}
+straatje.stand = (s) => { const c = new URLSearchParams(s).get('cat') ?? ''; $$('.rijtje button').forEach((b) => { b.ariaPressed = String(b.dataset.id === c); }); };
 
 // --- ideeën en keuzehulp ---------------------------------------------------
 export const vindIdeeen = (themas, producten) => { const m = new Map(producten.map((p) => [p.id, p])); return themas.map((t) => { const l = t.items.map((x) => m.get(x)).filter((p) => p && p.over !== 0); return { ...t, l, som: l.reduce((n, p) => n + p.munten, 0) }; }).filter((t) => t.l.length > 1); };

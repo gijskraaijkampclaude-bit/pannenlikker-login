@@ -47,6 +47,13 @@ In het magazijn staat bij Acties een lijst met stappen. Begin met je bedrijfsgeg
 
 `public/js/zoek.js` is de zoekmachine: puur JavaScript, zonder dienst van buiten. Per product tellen naam, merk, groep, `zoek` (extra zoekwoorden), soort en omschrijving mee. Vindt iemand iets niet? Vul in het magazijn bij Producten extra zoekwoorden in. Synoniemen en persoonswoorden staan bovenin het bestand. Onder Berichten zie je wat klanten misten.
 
+## Twee kanten
+
+- **Voorkant voor werkgevers**: de homepage (`thuis.js`), de vaste pagina's en het assortiment. Het menu en de knoppen gaan alleen over kerstpakketten geven.
+- **Kant voor medewerkers**: alleen via de link `#c-…` of een code op `#code`. Eerst de voordeur, dan de winkelstraat (`doos.js`). Daar staat geen menu voor werkgevers.
+
+Het tekenwerk staat in `straat.js` en `straat.css`, de rest van de vormgeving in `stijl.css`. Een productsoort krijgt vanzelf een eigen winkel; welke foto in de etalage ligt, staat in `BORD` in `winkel.js`.
+
 ## Hoe het in elkaar zit
 
 `kern/dienst.js` bevat alle regels en draait in de server én in de demo. `server.js` doet http, cookies en mail. `public/` is de webshop, zonder bouwstap: `paginas.js` heeft de vaste en juridische pagina's, `papier.js` de offerte en factuur. Pas je de voorwaarden aan, wijzig dan ook `VOORWAARDEN` in `kern/dienst.js`, want die versie wordt bij elk akkoord bewaard. Bedragen staan in centen, exclusief btw; één punt is € 1.

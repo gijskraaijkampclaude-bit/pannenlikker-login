@@ -1,0 +1,77 @@
+// Het tekenwerk: huizen, sneeuw, de winkelstraat en de voordeur. Alleen tekenen; gedrag staat in thuis.js en doos.js.
+import { h, rauw } from './hulp.js';
+
+/** Omtrek van de bovenkant van een huis, van links naar rechts. y is de hoogte van de goot. */
+export function gevel(soort, w, y) {
+  const m = w / 2;
+  if (soort === 'trap') { const st = w / 9, s = [`M0 ${y}`]; let x = 0, g = y; for (let i = 0; i < 4; i++) { g -= 24; x += st; s.push(`V${g} H${x}`); } s.push(`V${g - 20} H${w - x} V${g}`); for (let i = 0; i < 4; i++) { x -= st; g += 24; s.push(`H${w - x} V${g}`); } return s.join(' '); }
+  if (soort === 'klok') return `M0 ${y} C${w * .04} ${y - 34} ${w * .2} ${y - 26} ${w * .22} ${y - 66} C${w * .24} ${y - 104} ${m * .8} ${y - 112} ${m} ${y - 114} C${w - m * .8} ${y - 112} ${w * .76} ${y - 104} ${w * .78} ${y - 66} C${w * .8} ${y - 26} ${w * .96} ${y - 34} ${w} ${y}`;
+  if (soort === 'hals') return `M0 ${y} C${w * .16} ${y - 2} ${w * .24} ${y - 20} ${w * .26} ${y - 60} V${y - 92} L${m} ${y - 122} L${w * .74} ${y - 92} V${y - 60} C${w * .76} ${y - 20} ${w * .84} ${y - 2} ${w} ${y}`;
+  if (soort === 'tuit') return `M0 ${y} L${m - 14} ${y - 104} V${y - 124} H${m + 14} V${y - 104} L${w} ${y}`;
+  return `M0 ${y} V${y - 16} H${w} V${y}`;
+}
+const dobbel = (z) => () => (z = (z * 16807) % 2147483647) / 2147483647;
+const sneeuw = (d, dik, op) => h`<path d="${d}" fill="none" stroke="#fff" stroke-width="${dik}" stroke-linejoin="round" stroke-linecap="round" transform="translate(0 ${-op})"/>`;
+const sterren = (() => { const r = dobbel(7); return h`<g data-ster fill="#fff">${Array.from({ length: 70 }, () => h`<circle cx="${Math.round(r() * 1440)}" cy="${Math.round(r() * 330)}" r="${(.7 + r() * 1.6).toFixed(1)}"/>`)}</g>`; })();
+export const sterrenhemel = h`<svg class="sterren" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${sterren}</svg>`;
+
+/** De straat bovenaan de homepage. thuis.js laat hem van dag naar dag lopen. */
+export function toneelplaat() {
+  const rnd = dobbel(7);
+  const S = [[-30, 190, 176, 'tuit', '#7c3a4c', '#2d6a6a'], [164, 170, 170, 'trap', '#a94a3f', '#241d45'], [338, 200, 196, 'lijst', '#e2b98a', '#8b3d4b'], [542, 160, 170, 'hals', '#5a4a7d', '#ffb347'], [706, 210, 186, 'klok', '#c56a45', '#241d45'], [920, 172, 262, 'trap', '#4b6a80', '#e8593b'], [1096, 190, 250, 'lijst', '#8f4358', '#e9d7b8'], [1290, 190, 300, 'klok', '#b4553f', '#2d6a6a']];
+  const huis = ([x, w, hoog, soort, kleur, dk], i) => {
+    const b = 640, y = b - hoog, top = gevel(soort, w, y), rijen = Math.max(1, Math.floor((hoog - 90) / 78)), kol = w > 170 ? 3 : 2, rw = (w - 30 - (kol - 1) * 16) / kol, dx = i % 2 ? 18 : w - 56, px = dx + (i % 2 ? 48 : -40);
+    const raam = (rx, ry, a, c) => h`<g transform="translate(${rx} ${ry})"><path d="M-3 -3h${a + 6}v${c + 6}h-${a + 6}z" fill="#f3ead9"/><path d="M0 0h${a}v${c}h-${a}z" fill="#2a2559"/><path data-raam="${(.18 + rnd() * .62).toFixed(2)}" d="M0 0h${a}v${c}h-${a}z" fill="#ffd66b"/><path d="M${a / 2} 0V${c}M0 ${c * .4}H${a}" stroke="#f3ead9" stroke-width="3"/></g>`;
+    return h`<g transform="translate(${x} 0)"><path d="${top} V${b} H0Z" fill="${kleur}"/><path d="M${w * .72} ${y}H${w}V${b}H${w * .72}Z" fill="#160f38" opacity=".16"/><path d="${top}" fill="none" stroke="#f3ead9" stroke-width="5" stroke-linejoin="round"/><g data-kap>${sneeuw(top, 15, 6)}</g>
+      ${soort !== 'lijst' && raam(w / 2 - 15, y - 52, 30, 40)}${Array.from({ length: rijen * kol }, (_, n) => raam(15 + (n % kol) * (rw + 16), y + 22 + Math.floor(n / kol) * 78, rw, 52))}${raam(i % 2 ? 72 : 18, b - 74, w - 92, 48)}
+      <path d="M${dx} ${b}V${b - 66}q19 -18 38 0V${b}Z" fill="${dk}"/><path d="M${dx - 8} ${b}h54v8h-54z" fill="#8f86ad"/><g class="pakje" data-pak="${(.84 + i * .018).toFixed(3)}"><path d="M${px} ${b + 6}h30v-24h-30z" fill="#d79a5b"/><path d="M${px + 12} ${b + 6}h6v-24h-6z" fill="#ff7657"/></g></g>`;
+  };
+  const boom = (t) => h`<g transform="${t}"><path d="M-7 0L-4 -120L-40 -176M-2 -96L34 -168M-4 -120L4 -206M4 0L4 -120" stroke="#2b1f45" stroke-width="7" fill="none" stroke-linecap="round"/><g class="kruin" data-kruin><circle cx="-34" cy="-172" r="42" fill="#d9572f"/><circle cx="30" cy="-168" r="46" fill="#ef8a35"/><circle cy="-214" r="48" fill="#e36c2f"/><circle cx="-8" cy="-146" r="38" fill="#f3a545"/></g></g>`;
+  const lamp = (t) => h`<g transform="translate(${t})"><circle data-gloed cy="-150" r="70" fill="#ffd66b" opacity=".2"/><path d="M-4 0V-130H4V0zM-14 0v-9h28v9z" fill="#1d1640"/><path d="M-13 -132L-17 -166H17L13 -132z" fill="#ffe9ad"/><path d="M-20 -166h40l-20 -16zM-14 -127v-7h28v7z" fill="#1d1640"/></g>`;
+  return h`<svg viewBox="0 0 1440 760" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${sterren}
+    <g data-maan><circle cx="1130" cy="150" r="62" fill="#fff4d2"/><g fill="#eadcb4"><circle cx="1110" cy="134" r="11"/><circle cx="1150" cy="168" r="16"/><circle cx="1152" cy="126" r="7"/></g></g>
+    <path d="M0 520C140 470 260 500 380 480S640 440 760 470 1010 500 1130 455 1330 470 1440 440V760H0Z" fill="#4c3f7c" opacity=".7"/><path d="M250 482v-96l16 -64 16 64v92zM296 480v-46h70v40z" fill="#4c3f7c"/>
+    <g transform="translate(1010 392)"><path d="M-22 90l10 -74h24l10 74zM-15 16q15 -26 30 0z" fill="#3d3368"/><path data-wiek d="M0 14L-4 -62h9zM0 14L76 10v9zM0 14L4 90h-9zM0 14L-76 18v-9z" fill="#3d3368"/></g>
+    <path d="M0 600C200 560 420 580 720 570S1240 560 1440 580V760H0Z" fill="#39306a"/>${S.map(huis)}
+    <path d="M0 640h1440v120h-1440z" fill="#574a7d"/><path data-weg d="M0 640h1440v120h-1440z" fill="#dfe2f5"/>${['translate(330 668)', 'translate(890 672) scale(1.12)', 'translate(1270 668) scale(.94)'].map(boom)}${['150 690', '620 694', '1110 692'].map(lamp)}
+    <g data-bus><path d="M0 -20V-98q0 -10 10 -10H138q8 0 13 8L172 -66l22 8q6 3 6 10V-20z" fill="#ff7657"/><path d="M126 -96h12q5 0 8 5l13 24h-33z" fill="#ffe9ad"/><path d="M0 -44H200v7H0z" fill="#fff" opacity=".9"/><text x="14" y="-62" font-family="Gloock,serif" font-size="27" fill="#241d45">Vulmaar</text><path d="M200 -40l150 34v6l-150 -20z" fill="#ffe9ad" opacity=".35"/><circle cx="42" cy="-18" r="18" fill="#1d1640"/><circle cx="42" cy="-18" r="7" fill="#c9c4e4"/><circle cx="158" cy="-18" r="18" fill="#1d1640"/><circle cx="158" cy="-18" r="7" fill="#c9c4e4"/></g>
+    <path d="M0 716C240 690 420 734 700 712S1180 688 1440 716V762H0Z" fill="#eef0fa"/></svg>`;
+}
+
+/** Een gevel met een echte foto als groot raam. */
+export const fotohuis = (soort, kleur, foto, pos) => { const g = gevel(soort, 320, 128); return h`<div class="fotohuis"><svg viewBox="-14 -10 348 470" aria-hidden="true"><path d="M232 118v-86h30v86z" fill="#5c2633"/><path d="M228 34v-9q19 -9 38 0v9z" fill="#fff"/><path class="rook" d="M244 20c-10 -10 10 -14 2 -26c10 8 14 16 6 26z" fill="#cfd2ea"/><path d="${g} V440 H0Z" fill="${kleur}"/>${sneeuw(g, 16, 5)}<path d="M138 76h44v50h-44zM12 144h296v276h-296z" fill="#f3ead9"/><path d="M142 80h36v42h-36z" fill="#ffd66b"/><path d="M160 80v42M142 96h36" stroke="#f3ead9" stroke-width="4"/></svg>
+  <img src="foto/${foto}.webp" alt="" loading="lazy" style="object-position:${pos}"><svg class="voor" viewBox="-14 -10 348 470" aria-hidden="true"><path d="M8 420h304v10h-304z" fill="#fff"/><path d="M-14 442C40 426 90 448 160 436S280 428 334 442V462H-14Z" fill="#eef0fa"/></svg></div>`; };
+
+const PAND = [['trap', '#a94a3f', '#2d6a6a', 226], ['klok', '#4b6a80', '#ff7657', 262], ['hals', '#c56a45', '#5a4a7d', 236], ['tuit', '#7c3a4c', '#ffa733', 254], ['lijst', '#5a4a7d', '#ff7657', 210], ['klok', '#2d6a6a', '#ffa733', 240], ['trap', '#8f4358', '#4b6a80', 254]];
+const luif = (k) => h`<svg class="luif" viewBox="0 0 300 40" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => h`<path d="M${i * 30} 0h30v26a15 12 0 0 1 -30 0z" fill="${i % 2 ? '#fff' : k}"/>`)}</svg>`;
+/** Een winkelpand. etalage is een img; i bepaalt vorm en kleur. */
+export const pand = (i, naam, etalage, onder = '') => { const [soort, kleur, l, hoog] = PAND[i % PAND.length], g = gevel(soort, 300, 130), xs = hoog > 240 ? [58, 194] : [127];
+  return h`<span class="pand" style="--m:${kleur}"><svg viewBox="0 0 300 ${hoog}" aria-hidden="true"><path d="${g} V${hoog + 1} H0Z" fill="${kleur}"/>${sneeuw(g, 15, 5)}${xs.map((x) => h`<g transform="translate(${x} ${hoog - (hoog > 240 ? 88 : 80)})"><path d="M-4 -4h54v64h-54z" fill="#f3ead9"/><path d="M0 0h46v56h-46z" fill="#ffd66b"/><path d="M23 0v56M0 20h46" stroke="#f3ead9" stroke-width="4"/></g>`)}</svg>
+  <span class="pui"><span class="uithang">${naam}</span>${luif(l)}<span class="etalage">${etalage}</span>${onder}</span></span>`; };
+
+// Elk raam heeft een nummer, zodat ze willekeurig verspreid aangaan als het aantal stijgt.
+const NACHT = (() => { const rnd = dobbel(41), volg = Array.from({ length: 250 }, (_, i) => i), so = ['trap', 'klok', 'tuit', 'lijst', 'hals'], kl = ['#39306a', '#443a7a', '#332a60', '#4c3f7c'];
+  for (let i = 249; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [volg[i], volg[j]] = [volg[j], volg[i]]; }
+  return Array.from({ length: 14 }, (_, i) => { const y = 92 + (i * 37 % 30); return { g: gevel(so[i % 5], 100, y), k: kl[i % 4], y, r: volg.slice(i * 18, i * 18 + 18) }; }); })();
+/** Veertien huizen met 250 ramen, waarvan er n branden. */
+export const nachtrij = (n) => h`${NACHT.map((x) => h`<svg viewBox="0 0 100 262" aria-hidden="true"><path d="${x.g} V262 H0Z" fill="${x.k}"/>${sneeuw(x.g, 9, 3)}${x.r.map((nr, k) => h`<path data-nr="${nr}" class="${nr < n ? 'aan' : ''}" d="M${12 + (k % 3) * 29} ${x.y + 6 + Math.floor(k / 3) * 23.5}h18v18h-18z"/>`)}</svg>`)}`;
+/** Skyline onder een paginakop. */
+export const skyline = h`${sterrenhemel}<div class="nachtrij" aria-hidden="true">${nachtrij(70)}${nachtrij(45)}</div><i class="grond"></i>`;
+
+/** De voordeur met een krans. stand: { nacht, doos, klik } */
+export const voordeur = ({ nacht, doos, klik, kort } = {}) => { const k = nacht ? ['#4c3f7c', '#39306a', '#574a7d'] : ['#a77f9f', '#d9b4c6', '#fff'];
+  return h`<svg class="plaat" viewBox="0 0 1440 700" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><circle cx="${nacht || kort ? 770 : 560}" cy="${nacht ? 96 : kort ? 190 : 470}" r="${nacht ? 46 : 66}" fill="#fff4d2"/>${!kort && h`<path d="M60 512v-70l24 -26 24 26v70zM112 510v-56h46v56zM162 508v-66h10v-12h10v-12h14v12h10v12h10v66zM224 506v-50q24 -34 48 0v50z" transform="translate(210 0)" fill="${k[0]}"/>`}<path d="M0 520C160 470 320 510 520 486S800 470 940 500V700H0Z" fill="${k[1]}"/><path d="M0 580C220 540 460 590 700 560S880 560 960 570V700H0Z" fill="${k[2]}"/>
+  <path d="M880 0H1440V702H880Z" fill="${nacht ? '#8c3c42' : '#a94a3f'}"/><path d="M880 0h14v702h-14z" fill="#6f2f42"/><path d="M864 6h576v18h-576z" fill="#f3ead9"/><path d="M858 8q30 -20 90 -12t120 -4 130 8 120 -6 122 6v14q-40 10 -90 0t-110 2 -130 0 -120 2 -132 -2z" fill="#fff"/><path d="M930 60h44v7h-44zM984 82h34v7h-34zM1310 40h44v7h-44zM1364 62h34v7h-34zM920 340h40v7h-40zM940 362h30v7h-30zM1380 470h40v7h-40zM1240 520h34v7h-34zM1262 542h44v7h-44zM930 520h34v7h-34z" fill="${nacht ? '#a5525a' : '#c2655a'}"/>
+  <path d="M1236 170h150v230h-150z" fill="#f3ead9"/><path d="M1246 180h130v210h-130z" fill="#ffd66b"/><path d="M1246 180h40q-4 110 -40 150zM1376 180h-40q4 110 40 150z" fill="#8b3d4b"/><path d="M1311 180v210M1246 250h130" stroke="#f3ead9" stroke-width="7"/><path d="M1224 400h174v14h-174z" fill="#f3ead9"/><path d="M1222 402q20 -16 44 -8t48 -4 44 4 42 8z" fill="#fff"/>
+  <path d="M1008 130h180v490h-180z" fill="#f3ead9"/><path d="M1024 146h148v62h-148z" fill="#ffd66b"/><path d="M1098 146v62M1024 208l74 -62 74 62" fill="none" stroke="#f3ead9" stroke-width="6"/><path d="M998 138C1000 112 1034 112 1054 120S1104 106 1130 116 1196 112 1198 138Z" fill="#fff"/>
+  <g class="deurtje" ${klik ? rauw(`data-doe="${klik}"`) : ''}><path d="M1024 220h148v392h-148z" fill="#ffe9ad"/><path d="M1098 300l44 90h-20l32 72h-24l36 80h-136l36 -80h-24l32 -72h-20z" fill="#2d6a6a"/><path d="M1090 542h16v36h-16z" fill="#6a2f45"/><circle cx="1098" cy="296" r="9" fill="#ff7657"/><g fill="#ffb347"><circle cx="1082" cy="372" r="6"/><circle cx="1114" cy="402" r="6"/><circle cx="1076" cy="440" r="6"/><circle cx="1122" cy="470" r="6"/><circle cx="1090" cy="506" r="6"/><circle cx="1140" cy="522" r="6"/></g><path d="M1024 578h148v34h-148z" fill="#c98f55"/>
+  <g class="deurblad"><path d="M1024 220h148v392h-148z" fill="#2d6a6a"/><path d="M1040 240h116v160h-116zM1040 450h116v140h-116z" fill="#235656"/><circle cx="1098" cy="318" r="40" fill="none" stroke="#3f8f7a" stroke-width="22"/><g fill="#ff7657"><circle cx="1066" cy="298" r="6"/><circle cx="1130" cy="300" r="6"/><circle cx="1072" cy="346" r="6"/><circle cx="1126" cy="344" r="6"/></g><path d="M1098 358l-20 26h14l6 -10 6 10h14z" fill="#ff7657"/><path d="M1050 418h96v9h-96z" fill="#ffd66b"/><circle cx="1156" cy="470" r="8" fill="#ffd66b"/></g></g>
+  <path d="M984 612h228v26h-228zM964 638h268v26h-268z" fill="#8f86ad"/><path d="M984 610q30 -10 60 -2t60 -2 60 2 48 2v8h-228zM964 636q40 -10 74 -2t70 -2 70 2 54 2v9h-268z" fill="#fff"/>
+  ${doos && rauw('<path d="M880 560h106v96h-106z" fill="#d79a5b"/><path d="M926 560h14v96h-14z" fill="#ff7657"/><path d="M933 560c-10 -30 -46 -26 -36 -6c5 9 22 8 36 6zM933 560c10 -30 46 -26 36 -6c-5 9 -22 8 -36 6z" fill="none" stroke="#ff7657" stroke-width="9"/><path d="M948 604h32v26h-32z" fill="#fff"/><path d="M953 611h20v4h-20zM953 619h13v4h-13z" fill="#a9a3cf"/>')}
+  <path d="M0 640C240 610 460 660 720 636S1200 690 1440 650V702H0Z" fill="#eef0fa"/>${doos && rauw('<path d="M960 666q-180 -30 -380 6M940 684q-160 -20 -340 6" fill="none" stroke="#c9cdea" stroke-width="7" stroke-linecap="round" stroke-dasharray="26 22"/>')}</svg>`; };
+/** Een heel scherm met de voordeur: tekst links, het huis rechts. */
+export const deurscherm = (inhoud, stand) => h`<section class="deurscherm ${stand.nacht ? 'nacht' : 'ochtend'} ${stand.kort ? 'kort' : ''}">${stand.nacht && sterrenhemel}${voordeur(stand)}<div class="deurtekst">${inhoud}</div></section>`;
+
+export const brievenbus = h`<svg class="brievenbus" viewBox="0 0 320 330" aria-hidden="true"><path d="M46 292l26 -70 -18 4 30 -62 -16 4 34 -76 34 76 -16 -4 30 62 -18 -4 26 70z" fill="#2d6a6a"/><path d="M102 92l-22 50q10 8 20 0t22 0l4 6zM72 222l-9 24q12 8 22 -2t24 4 30 -4z" fill="#fff"/><path d="M208 200h16v104h-16z" fill="#6a2f45"/><path d="M160 128q0 -34 34 -34h64q34 0 34 34v76h-132z" fill="#ff7657"/><path d="M160 128q0 -34 34 -34t34 34v76h-68z" fill="#d9572f"/><path d="M172 138h44v8h-44z" fill="#241d45"/><path d="M178 116h34v26h-34z" fill="#fff" transform="rotate(-8 195 129)"/><path d="M184 122h16v4h-16zM184 130h10v4h-10z" fill="#a9a3cf" transform="rotate(-8 195 129)"/><path d="M172 142h44v6h-44z" fill="#b8441f"/><path d="M272 128v-34h22v14h-15v20z" fill="#ffd66b"/><path d="M154 112q6 -26 40 -26h64q34 0 40 24q-20 10 -40 0t-46 4 -58 -2z" fill="#fff"/><path d="M0 316Q80 280 170 294T320 314Q160 338 0 316Z" fill="#fff"/></svg>`;
+/** De doos in het pakket: wat iemand kiest, steekt erboven uit. */
+export const doosbeeld = (fotos) => h`<div class="doosbeeld" aria-hidden="true"><div class="erin">${fotos.slice(-5).map((f, i) => h`<span style="--i:${i - (Math.min(5, fotos.length) - 1) / 2}">${f}</span>`)}</div><svg viewBox="0 0 260 84" preserveAspectRatio="none"><path d="M10 14h240v70h-240z" fill="#d79a5b"/><path d="M0 0h260l-10 18h-240z" fill="#c98f55"/><path d="M120 0h20v84h-20z" fill="#ff7657"/></svg></div>`;

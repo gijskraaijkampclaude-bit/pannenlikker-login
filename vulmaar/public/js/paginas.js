@@ -1,11 +1,12 @@
 import { h, $, api, zet, euro, formulier, meer, tijdlijn, voluit, kopieer, DEMO } from './hulp.js';
 import { idee } from './winkel.js';
 import { toonDialoog } from './dialoog.js';
+import { skyline } from './straat.js';
 
 const nietIngevuld = 'nog in te vullen';
 const open = (v) => v || h`<em>${nietIngevuld}</em>`;
 const punten = (l) => h`<ul class="punten">${l.map((x) => h`<li>${x}</li>`)}</ul>`;
-const pagina = (titel, tekst, inhoud, klas = '') => h`<section class="paginakop ${klas}"><h1>${titel}</h1>${tekst && h`<p>${tekst}</p>`}</section>${inhoud}`;
+const pagina = (titel, tekst, inhoud, klas = '') => h`<section class="paginakop ${klas}"><div><div><h1>${titel}</h1>${tekst && h`<p>${tekst}</p>`}</div></div>${skyline}</section>${inhoud}`;
 
 export const VRAGEN = [
   ['Vanaf hoeveel medewerkers kan het?', 'Vanaf 10 pakketten. Heb je er meer dan 250, dan stemmen we de planning vooraf met je af.'],
@@ -66,9 +67,9 @@ const bedrijfsregels = (g) => h`<dl class="gegevens"><dt>Bedrijf</dt><dd>${open(
 export const PAGINAS = {
   werkgevers: (el, w) => {
     zet(el, pagina('Voor werkgevers', 'Eén keer instellen, daarna loopt het. Dit regel je met Vulmaar en dit regelen wij.', h`
-      <section class="helft mint"><div><h2>HR</h2>${punten(['Plak je namenlijst uit Excel. Geef iedereen hetzelfde bedrag of kies per persoon.', 'Uitnodiging en herinnering gaan vanzelf. Zonder e-mailadres geef je een link of code.', 'Je ziet wie klaar is. Wat iemand kiest en waar iemand woont, blijft privé.', 'De verwerkersovereenkomst zit in het akkoord op de offerte.'])}</div><img src="foto/werkgevers.webp" alt="Collega's geven elkaar cadeaus op kantoor" width="1100" height="900"></section>
-      <section class="helft blauw"><div><h2>Finance</h2>${punten(['Vooraf een offerte met het bedrag dat het hoogstens wordt.', 'Achteraf één factuur, met 9% en 21% btw apart en jouw inkoopnummer.', 'Budget dat overblijft, betaal je niet.', 'Je geeft in 2027 tot 2,16% van je loonsom onbelast aan je team, over de eerste € 400.000. Daarboven is het 1,18%.'])}<p class="rij"><a class="knop" href="#prijzen">Bereken je kosten</a></p></div><img src="foto/stap-kiezen.webp" alt="" loading="lazy" width="1100" height="900"></section>
-      <section class="helft oranje"><div><h2>Directie</h2>${punten(['Je logo, je kleur en je eigen woorden boven elk pakket.', 'Je team bedankt je via de site. Je leest de berichten bij je actie.', 'Medewerkers mogen restbudget aan de voedselbank geven, als jij dat goedvindt.', 'We kopen pas in na de sluitdatum, dus er blijft geen partij over.'])}</div><img src="foto/koerier.webp" alt="" loading="lazy" width="1100" height="900"></section>
+      <section class="helft om"><div><h2>HR</h2>${punten(['Plak je namenlijst uit Excel. Geef iedereen hetzelfde bedrag of kies per persoon.', 'Uitnodiging en herinnering gaan vanzelf. Zonder e-mailadres geef je een link of code.', 'Je ziet wie klaar is. Wat iemand kiest en waar iemand woont, blijft privé.', 'De verwerkersovereenkomst zit in het akkoord op de offerte.'])}</div><img src="foto/feest.webp" alt="Collega's geven elkaar cadeaus op kantoor" width="1100" height="900"></section>
+      <section class="helft paars"><div><h2>Finance</h2>${punten(['Vooraf een offerte met het bedrag dat het hoogstens wordt.', 'Achteraf één factuur, met 9% en 21% btw apart en jouw inkoopnummer.', 'Budget dat overblijft, betaal je niet.', 'Je geeft in 2027 tot 2,16% van je loonsom onbelast aan je team, over de eerste € 400.000. Daarboven is het 1,18%.'])}<p class="rij"><a class="knop" href="#prijzen">Bereken je kosten</a></p></div><img src="foto/huis-kiezen.webp" alt="" loading="lazy" width="1100" height="900"></section>
+      <section class="helft om steen"><div><h2>Directie</h2>${punten(['Je logo, je kleur en je eigen woorden boven elk pakket.', 'Je team bedankt je via de site. Je leest de berichten bij je actie.', 'Medewerkers mogen restbudget aan de voedselbank geven, als jij dat goedvindt.', 'We kopen pas in na de sluitdatum, dus er blijft geen partij over.'])}</div><img src="foto/koerier.webp" alt="" loading="lazy" width="1100" height="900"></section>
       <section class="band"><h2>Welk cadeau past bij jullie?</h2>${vergelijking}</section>
       <section class="band vlak"><div class="slot"><h2>Klaar om te beginnen?</h2><p>Een account is gratis. Je zit nergens aan vast tot je akkoord geeft op de offerte.</p><div class="rij"><a class="knop groot" href="#registreren">Start een actie</a><a class="knop groot tweede" href="#contact">Vraag een voorstel aan</a></div></div></section>`));
   },
@@ -144,7 +145,7 @@ function juridisch(el, w, titel, tekst, delen) {
 
 export function voettekst(g) {
   const kol = (t, l) => h`<nav aria-label="${t}"><b>${t}</b>${l.map(([u, n]) => h`<a href="${u}">${n}</a>`)}</nav>`;
-  return h`<div class="voet">${kol('Werkgevers', [['#werkgevers', 'Voor werkgevers'], ['#werkwijze', 'Zo werkt het'], ['#prijzen', 'Prijzen'], ['#registreren', 'Account maken']])}${kol('Medewerkers', [['#code', 'Open je pakket'], ['#winkel', 'Assortiment'], ['#service', 'Klantenservice'], ['#toegankelijkheid', 'Toegankelijkheid']])}${kol('Vulmaar', [['#over', 'Over ons'], ['#contact', 'Contact'], ['#inloggen', 'Inloggen'], ['foto/fotos.txt', 'Fotoverantwoording']])}
+  return h`<div class="voet">${kol('Voor werkgevers', [['#werkwijze', 'Zo werkt het'], ['#werkgevers', 'HR en finance'], ['#prijzen', 'Prijzen'], ['#winkel', 'Assortiment'], ['#registreren', 'Bedrijfsaccount maken']])}${kol('Vulmaar', [['#over', 'Over ons'], ['#contact', 'Contact'], ['#service', 'Klantenservice'], ['#toegankelijkheid', 'Toegankelijkheid'], ['foto/fotos.txt', 'Fotoverantwoording']])}
     <div class="wie"><b>${g.naam || 'Vulmaar'}</b><p>${g.adres ? h`${g.adres}, ${g.postcode} ${g.plaats}` : 'Adres nog in te vullen'}</p><p>${g.email || 'E-mailadres nog in te vullen'}</p><p>${g.telefoon || 'Telefoonnummer nog in te vullen'}</p><p>KVK ${g.kvk || 'nog in te vullen'}</p><p>Btw-id ${g.btw_id || 'nog in te vullen'}</p>${DEMO && h`<p>Verzonnen gegevens, dit is een demo.</p>`}</div></div>
-    <p class="klein recht"><a href="#voorwaarden">Algemene voorwaarden</a><a href="#privacy">Privacy en cookies</a><a href="#verwerkersovereenkomst">Verwerkersovereenkomst</a></p>`;
+    <p class="recht"><a href="#voorwaarden">Algemene voorwaarden</a><a href="#privacy">Privacy en cookies</a><a href="#verwerkersovereenkomst">Verwerkersovereenkomst</a><span>Kiezen voor je eigen pakket? Open de link van je werkgever of <a href="#code">vul je code in</a>.</span></p>`;
 }

@@ -1,6 +1,8 @@
 import { h, $, $$, api as roep, zet, meld, datum, formulier, prijs, tijdlijn, meer } from './hulp.js';
 import { foto, stapper, productInfo, schapkast, vindIdeeen, toonIdee, toonKeuzehulp } from './winkel.js';
 import { toonDialoog, sluitDialoog } from './dialoog.js';
+import { straatje } from './winkel.js';
+import { deurscherm, doosbeeld } from './straat.js';
 
 /** Rekent mee in de browser; de server controleert alles nog een keer. */
 function maakMand(producten, budget, eenheid, items) {
@@ -22,16 +24,35 @@ function maakMand(producten, budget, eenheid, items) {
 const afzender = (d) => h`<div class="afzender">${d.logo ? h`<img src="${d.logo}" alt="${d.bedrijf}">` : h`<b>${d.bedrijf}</b>`}</div>`;
 const regel = (p, n, d, knop) => h`<li>${foto(p)}<span><small>${p.merk}</small>${n > 1 && h`${n}× `}${p.naam}</span><span class="rechts"><b>${prijs(n * p.munten, d.eenheid)}</b>${knop}</span></li>`;
 
+// Wie via de link komt en nog niets koos, staat eerst voor de deur. Daarna onthoudt dit tabblad dat je binnen bent.
+const drempel = (d) => `vulmaar-binnen-${d.bedrijf}-${d.naam}-${d.start}`;
+const alBinnen = (d) => { try { return !!sessionStorage.getItem(drempel(d)); } catch { return false; } };
+function toonDeur(el, d, verder) {
+  zet(el, deurscherm(h`${afzender(d)}<h1>${d.naam.split(' ')[0]}, er staat iets voor je klaar</h1><p>Je krijgt <b>${prijs(d.budget, d.eenheid)}</b> om zelf een pakket mee te vullen. Kies wat je echt wilt hebben, dan pakken wij het in.</p>
+    ${d.boodschap && h`<div class="briefje"><q>${d.boodschap}</q><small>${d.bedrijf}</small></div>`}<button class="knop groot" data-doe="binnen">Kom binnen</button>${tijdlijn(d)}`, { nacht: true, klik: 'binnen' }));
+  return { doe: { async binnen() {
+    $('.deurtje', el).classList.add('open'); try { sessionStorage.setItem(drempel(d), '1'); } catch { /* dan zie je de deur nog een keer */ }
+    if (!matchMedia('(prefers-reduced-motion:reduce)').matches) await new Promise((k) => setTimeout(k, 750));
+    if (!$('.deurtje', el)) return; // intussen naar een andere pagina gegaan
+    dispatchEvent(new CustomEvent('zicht', { detail: verder() })); scrollTo(0, 0); el.focus({ preventScroll: true });
+  } } };
+}
+
 /** pakket: het nummer bij een persoonlijk account; via een link weet de server het al. */
 export async function toonDoos(el, pakket) {
   const api = (n, i) => roep(n, { ...i, pakket });
   const d = await api('doos'); document.body.dataset.kleur = d.kleur;
   if (d.status === 'klaar' || !d.open) return toonKlaar(el, d, api);
+  if (!d.items.length && !alBinnen(d)) return toonDeur(el, d, () => toonKiezen(el, d, api));
+  return toonKiezen(el, d, api);
+}
+
+function toonKiezen(el, d, api) {
   const bekend = new Set(d.producten.map((p) => p.id)), blijft = d.items.filter((i) => bekend.has(i.id));
   if (blijft.length < d.items.length) meld('Een product uit je pakket is niet meer leverbaar. Kies iets anders.');
   const mand = maakMand(d.producten, d.budget, d.eenheid, blijft), voornaam = d.naam.split(' ')[0], ideeen = vindIdeeen(d.themas, d.producten).filter((t) => t.som <= d.budget);
 
-  zet(el, h`<section class="samenstellen"><div class="welkom">${afzender(d)}<div><h1>${voornaam}, stel je pakket samen</h1><p>Je hebt <b>${prijs(d.budget, d.eenheid)}</b> om te besteden.${d.boodschap && h` <q>${d.boodschap}</q>`}</p></div>${tijdlijn(d)}</div>
+  zet(el, h`${straatje(d.producten, h`<div>${afzender(d)}<h1>${voornaam}, vul je pakket</h1><p>Je hebt <b>${prijs(d.budget, d.eenheid)}</b> om te besteden. Loop de straat door en stap een winkel binnen.</p></div>${tijdlijn(d)}`)}<section class="samenstellen">
     <div class="snel scroll"><button class="knop tweede" data-doe="hulp">Help me kiezen</button>${ideeen.map((t) => h`<button class="snelkeus" data-doe="idee" data-id="${t.id}">${foto(t.l[0])}<span><b>${t.naam}</b><small>${prijs(t.som, d.eenheid)}</small></span></button>`)}</div>
     <div class="kiesvlak"><div id="kast"></div><aside class="pakket" id="pakket" aria-label="Je pakket"></aside></div>
     <div class="balk"><div id="balkstand"></div><button class="knop tweede" data-doe="toonpakket">Bekijk</button><button class="knop" data-doe="dicht">Doorgeven</button></div></section>`);
@@ -39,9 +60,9 @@ export async function toonDoos(el, pakket) {
   let wacht, bezig = Promise.resolve(), vuil = false, bewaard = 'Je keuze wordt vanzelf bewaard.';
   const knop = (p) => stapper(p, mand.aantal(p.id), !mand.waarom(p));
   const merk = () => $$('#schap .product').forEach((li) => li.classList.toggle('gekozen', mand.aantal(li.dataset.id) > 0));
-  const kast = schapkast($('#kast'), d.producten, { eenheid: d.eenheid, knop, na: merk, past: (p) => mand.aantal(p.id) > 0 || !mand.waarom(p) });
-  const inhoud = () => { const over = mand.budget - mand.uit; return h`<h2>Je pakket</h2><div class="meter" aria-hidden="true"><i style="width:${100 * mand.uit / mand.budget}%"></i></div><p class="stand" aria-live="polite"><span>${prijs(mand.uit, d.eenheid)} gekozen</span><b>${prijs(over, d.eenheid)} over</b></p>
-    ${mand.items().length ? h`<ul class="regels">${mand.items().map((i) => regel(mand.map.get(i.id), i.aantal, d, h`<button class="link" data-doe="min" data-id="${i.id}" data-f="l-${i.id}" aria-label="Verwijder ${mand.map.get(i.id).naam}">Verwijder</button>`))}</ul>` : h`<p class="leegte">Nog niets gekozen. Kies links je eerste product.</p>`}
+  const kast = schapkast($('#kast'), d.producten, { eenheid: d.eenheid, knop, na: merk, url: straatje.stand, past: (p) => mand.aantal(p.id) > 0 || !mand.waarom(p) });
+  const inhoud = () => { const over = mand.budget - mand.uit; return h`<h2>Je pakket</h2>${doosbeeld(mand.items().map((i) => foto(mand.map.get(i.id))))}<div class="meter" aria-hidden="true"><i style="width:${100 * mand.uit / mand.budget}%"></i></div><p class="stand" aria-live="polite"><span>${prijs(mand.uit, d.eenheid)} gekozen</span><b>${prijs(over, d.eenheid)} over</b></p>
+    ${mand.items().length ? h`<ul class="regels">${mand.items().map((i) => regel(mand.map.get(i.id), i.aantal, d, h`<button class="link" data-doe="min" data-id="${i.id}" data-f="l-${i.id}" aria-label="Verwijder ${mand.map.get(i.id).naam}">Verwijder</button>`))}</ul>` : h`<p class="leegte">Nog niets gekozen. Je eerste keuze komt in de doos.</p>`}
     <button class="knop breed" data-doe="dicht" data-sluit data-f="dicht">Keuze doorgeven</button>${over > 4 && h`<button class="link" data-doe="hulp" data-f="hulp">Stel iets voor van ${prijs(over, d.eenheid)}</button>`}<p class="klein bewaard">${bewaard}</p>`; };
   const bij = () => {
     zet($('#pakket'), inhoud()); if ($('#dialoog').open && $('#inpakket')) zet($('#inpakket'), inhoud());
@@ -61,7 +82,7 @@ export async function toonDoos(el, pakket) {
   // Een voorstel gaat er in zolang het past; wat niet meer past, melden we.
   const neem = (l) => { const niet = l.filter((p) => mand.plus(p.id)); if (niet.length < l.length) wijzig(); meld(!niet.length ? `${meer(l.length, 'product', 'producten')} in je pakket gezet.` : niet.length === l.length ? 'Dit past niet meer in je budget. Haal eerst iets anders uit je pakket.' : `Niet alles paste nog in je budget. ${niet.map((p) => p.naam).join(', ')} zit er niet bij.`); };
   bij();
-  return { weg: () => { if (vuil) bewaar(); }, doe: {
+  return { weg: () => { if (vuil) bewaar(); }, kast, doe: {
     plus(id) { const w = mand.plus(id); if (w) return meld(w); wijzig(); },
     min(id) { mand.min(id); wijzig(); },
     bekijk(id) { const p = mand.map.get(id), w = mand.waarom(p); toonDialoog(productInfo(p, d.eenheid, w ? h`<p class="klein">${w}</p>` : h`<button class="knop" data-doe="plus" data-id="${id}" data-sluit>Kies dit product</button>`, d.producten)); },
@@ -102,7 +123,7 @@ function toonKlaar(el, d, api) {
   const uitleg = d.wacht ? `Vanaf ${datum(d.start)} kun je hier ${prijs(d.budget, d.eenheid)} besteden.` : !klaar ? 'Je hebt geen keuze doorgegeven. Vraag je werkgever wat er nu gebeurt.' : leeg ? 'Je hele budget gaat naar de voedselbank.'
     : `We bezorgen uiterlijk ${datum(d.bezorgd)} ${d.gekozenLevering === 'thuis' ? `bij je thuis in ${d.plaats}` : `op ${d.vestiging}`}.`;
   const over = d.budget - d.items.reduce((n, i) => n + i.aantal * i.munten, 0);
-  zet(el, h`<section class="blad smal">${afzender(d)}<h1>${kop}</h1><p>${uitleg}</p>${tijdlijn(d)}
+  zet(el, h`${deurscherm(h`${afzender(d)}<h1>${kop}</h1><p>${uitleg}</p>${tijdlijn(d)}`, { nacht: !klaar, doos: klaar && !leeg, klik: klaar ? 'klop' : '', kort: true })}<section class="blad smal">${!leeg && h`<h2>In je pakket</h2>`}
     ${!leeg && h`<ul class="regels groot">${d.items.map((i) => regel({ ...(map.get(i.id) ?? { id: i.id, merk: '', naam: 'Product niet meer in het assortiment' }), munten: i.munten }, i.aantal, d, i.opmerking ? h`<small>${i.opmerking}</small>` : ''))}</ul>`}
     ${klaar && d.doneer && !leeg && h`<p>Je gaf ook ${prijs(over, d.eenheid)} aan de voedselbank.</p>`}
     ${d.open && klaar && h`<div class="rij"><button class="knop tweede" data-doe="heropen">Keuze wijzigen</button><span class="klein">Kan tot en met ${datum(d.deadline)}.</span></div>`}
