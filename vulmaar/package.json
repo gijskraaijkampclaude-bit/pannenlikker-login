@@ -10,6 +10,7 @@
     "start": "node server.js",
     "voorbeeld": "VOORBEELD=1 DATABASE=data/voorbeeld.db node server.js",
     "test": "node --test test/*.test.js",
-    "demo": "node bouw-demo.js"
+    "demo": "node bouw-demo.js",
+    "prijzen": "node --use-env-proxy prijzen.js"
   }
 }

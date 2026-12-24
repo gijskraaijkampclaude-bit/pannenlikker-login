@@ -11,13 +11,13 @@ test('enkelvoud, meervoud en verkleinwoord zijn hetzelfde woord', () => {
 test('spelfouten en synoniemen', () => {
   assert.equal(afstand('haedphone', 'headphone'), 1);
   assert.equal(eerste('koptelfoon'), 'koptelefoon'); assert.match(eerste('pusel'), /puzzel/); assert.match(ids('chocolda').join(), /tony/);
-  assert.ok(ids('oortjes').includes('oordopjes')); assert.equal(eerste('loccitane'), 'loccitane'); assert.match(eerste('tonys'), /^tony/);
+  assert.ok(ids('oortjes').includes('oordopjes')); assert.equal(eerste('moleskin'), 'notitieboek'); assert.match(eerste('tonys'), /^tony/);
   assert.deepEqual([z.zoek('koptelfoon').bedoel !== '', z.zoek('koptelefoon').bedoel], [true, '']);
 });
 test('een zin met persoon, leeftijd en prijs', () => {
   const b = begrijp('cadeau voor een jongen van 8 onder de 20 euro');
   assert.deepEqual([b.leeftijd, b.prijs, b.woorden], [[8, 8], [0, 20], []]);
-  assert.deepEqual(begrijp('spel 3-5 jaar').leeftijd, [3, 5]); assert.deepEqual(begrijp('tussen 10 en 15 punten').prijs, [10, 15]);
+  assert.deepEqual(begrijp('spel 3-5 jaar').leeftijd, [3, 5]); assert.deepEqual(begrijp('tussen 2 en 3 vakjes').prijs, [10, 15]); assert.deepEqual(begrijp('spel tot 4 vakjes').prijs, [0, 20]);
   assert.deepEqual(begrijp('peuter').leeftijd, [2, 3]); assert.deepEqual(begrijp('vanaf 30 euro').prijs, [30, 9999]);
   const s = z.suggesties('cadeau voor een jongen van 8 onder de 20 euro'); assert.ok(s.producten.every((p) => past(p, [8, 8]) && p.munten <= 20 && p.tot < 18), 'echt voor kinderen, niet zomaar iets algemeens');
 });
@@ -27,7 +27,7 @@ test('getallen in productnamen zijn geen leeftijd of prijs', () => {
 test('uitsluiten werkt, maar een allergie beloven we niet', () => {
   assert.ok([...z.zoek('snoep geen haribo').score.keys()].every((p) => p.merk !== 'Haribo'));
   assert.match(z.zoek('koek zonder noten').let, /etiket/); assert.deepEqual(z.zoek('koek zonder noten').niet, []);
-  assert.ok([...z.zoek('zonder alcohol').score.keys()].some((p) => p.id === 'heineken00'));
+  assert.ok([...z.zoek('zonder alcohol').score.keys()].some((p) => p.id === 'bubbels'));
 });
 test('vragen krijgen antwoord en onzin geeft niets', () => {
   assert.match(z.suggesties('wanneer bezorging').hulp[0][1], /pakket/); assert.equal(z.suggesties('xyzqwk').aantal, 0); assert.equal(z.zoek('').score.size, PRODUCTEN.length);
@@ -37,7 +37,7 @@ test('elk product vind je op zijn eigen naam', () => {
   const mis = PRODUCTEN.filter((p) => !z.suggesties(`${p.merk} ${p.naam}`.replace(/\u00a0/g, ' ')).producten.includes(p)).map((p) => p.id); assert.deepEqual(mis, []);
 });
 test('een voorstel blijft binnen budget en leeftijd', () => {
-  for (let i = 0; i < 30; i++) { const l = stelSamen(PRODUCTEN, 40, { leeftijd: [5, 6] }); assert.ok(l.length && l.reduce((n, p) => n + p.munten, 0) <= 40 && l.every((p) => past(p, [5, 6])) && new Set(l).size === l.length); }
+  for (let i = 0; i < 30; i++) { const l = stelSamen(PRODUCTEN, 40, { leeftijd: [5, 6] }); assert.ok(l.length && l.reduce((n, p) => n + p.munten, 0) <= 40 && l.every((p) => past(p, [5, 6])) && l.every((p) => !p.soort) && new Set(l).size === l.length); }
   assert.deepEqual(stelSamen(PRODUCTEN, 1), []);
 });
 test('ideeën en verwante producten bestaan', () => {

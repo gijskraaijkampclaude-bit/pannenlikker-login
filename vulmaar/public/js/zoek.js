@@ -17,13 +17,13 @@ const SYNONIEMEN = [
 // Wie zoekt voor een persoon, zoekt eigenlijk op leeftijd.
 const PERSONEN = { baby: [0, 1], dreumes: [1, 2], peuter: [2, 3], kleuter: [4, 5], kind: [4, 12], kinderen: [4, 12], kids: [4, 12], jongen: [4, 12], meisje: [4, 12], zoon: [4, 12], zoontje: [3, 8], dochter: [4, 12], dochtertje: [3, 8], neefje: [4, 12], nichtje: [4, 12], kleinkind: [3, 12], kleinzoon: [3, 12], kleindochter: [3, 12],
   tiener: [13, 17], puber: [13, 17], tieners: [13, 17], student: [18, 25], ...Object.fromEntries('man vrouw vader moeder papa mama pa ma opa oma partner vriend vriendin collega broer zus buurman buurvrouw volwassene volwassenen baas schoonmoeder schoonvader hem haar'.split(' ').map((w) => [w, [18, 99]])) };
-const STOP = new Set('voor een de het met en of van mijn m\'n onze cadeau cadeautje cadeaus kado kadootje kadotje kerstcadeau iets leuk leuke mooi mooie origineel originele om te in op aan die dat wat houdt gek is ik wil zoek zoeken graag jaar oud euro eur punten punt munten credits kopen beste goede goed ideeen idee als ook maar bij'.split(' '));
+const STOP = new Set('voor een de het met en of van mijn m\'n onze cadeau cadeautje cadeaus kado kadootje kadotje kerstcadeau iets leuk leuke mooi mooie origineel originele om te in op aan die dat wat houdt gek is ik wil zoek zoeken graag jaar oud euro eur vakje vakjes kopen beste goede goed ideeen idee als ook maar bij'.split(' '));
 const ALLERGIE = /^(noten?|pindas?|gluten|lactose|melk|zuivel|ei|eieren|soja|suiker|vlees|varken|varkensvlees|vis|sesam|tarwe)$/;
 export const HULP = [
   ['bezorging bezorgen levering leveren thuisbezorgd verzending wanneer bezorgd', 'Wanneer komt mijn pakket?', 'Je werkgever kiest de bezorgdatum. Je ziet hem bovenaan je pakket. Je pakket gaat naar het werk of naar huis.'],
   ['retour ruilen terugsturen kapot stuk garantie klacht beschadigd', 'Er is iets mis met mijn pakket', 'Open je pakket en kies Er klopt iets niet. We zoeken samen met je naar een oplossing.'],
   ['wachtwoord inloggen account vergeten code link', 'Ik kan niet inloggen', 'Een pakket openen kan met de link of code van je werkgever, zonder account. Wachtwoord kwijt? Vraag bij Inloggen een nieuw aan.'],
-  ['bijbetalen betalen btw belasting factuur kosten', 'Kan ik bijbetalen?', 'Nee, je kiest binnen het bedrag van je werkgever. Je betaalt zelf niets.'],
+  ['bijbetalen betalen btw belasting factuur kosten', 'Kan ik bijbetalen?', 'Nee, je kiest binnen het aantal vakjes van je werkgever. Je betaalt zelf niets.'],
   ['allergie allergenen gluten lactose dieet vegan vegetarisch halal', 'Ik heb een allergie of dieet', 'Bij elk product staat of de allergenen al zijn nagekeken. Lees altijd de verpakking voordat je iets eet.'],
   ['wijzigen aanpassen veranderen annuleren', 'Kan ik mijn keuze wijzigen?', 'Ja, tot en met de sluitdatum. Open je pakket en kies Keuze wijzigen.'],
 ];
@@ -61,6 +61,7 @@ for (const g of SYNONIEMEN) for (const w of g) { const k = stam(w); SYN.set(k, [
 /** Haalt leeftijd, prijs en "zonder ..." uit de zoekzin. Wat overblijft zijn de woorden om op te zoeken. */
 export function begrijp(vraag) {
   let t = ` ${String(vraag).toLowerCase().replace(/€\s*/g, ' € ').replace(/\s+/g, ' ')} `; const uit = { woorden: [], leeftijd: null, prijs: null, niet: [], let: '' };
+  t = t.replace(/(\d{1,2})( ?(?:en|tot|-) ?)(\d{1,2}) vakjes?(?= )/, (_, a, tussen, b) => `${a * 5}${tussen}${b * 5} euro`).replace(/(\d{1,2}) vakjes?(?= )/g, (_, a) => `${a * 5} euro`); // 1 vakje is € 5
   const pak = (re, doe) => { t = t.replace(re, (...m) => { doe(...m.slice(1).map((x) => (/^\d+$/.test(x) ? Number(x) : x))); return ' '; }); };
   const jaar = (a, b = a) => { if (a <= 99 && b <= 99) uit.leeftijd = [Math.min(a, b), Math.max(a, b)]; };
   pak(/ (?:van )?(\d{1,2}) ?(?:-|tot|t\/m|tot en met|en) ?(\d{1,2}) ?(?:jaar|jarigen?|jr)(?: oud)?(?= )/, (a, b) => jaar(a, b));
@@ -68,11 +69,11 @@ export function begrijp(vraag) {
   pak(/ (?:van )?(\d{1,2}) ?(?:-?jarigen?|jaar|jr)(?: oud)?(?= )/, (a) => jaar(a));
   pak(new RegExp(` (?=(?:${Object.keys(PERSONEN).join('|')}) van (\\d{1,2}) )`), (a) => jaar(a));
   if (uit.leeftijd) t = t.replace(new RegExp(` van ${uit.leeftijd[0]} `), ' ');
-  const geld = '(?:de |het )?(?:€ )?(\\d{1,4})(?: ?(?:euro|eur|punten|munten|credits))?';
+  const geld = '(?:de |het )?(?:€ )?(\\d{1,4})(?: ?(?:euro|eur))?';
   pak(new RegExp(` tussen ${geld} en ${geld}(?= )`), (a, b) => { uit.prijs = [Math.min(a, b), Math.max(a, b)]; });
   pak(new RegExp(` (?:onder|tot en met|tot|t/m|max|maximaal|hoogstens|minder dan|goedkoper dan|niet meer dan) ${geld}(?= )`), (a) => { uit.prijs = [0, a]; });
   pak(new RegExp(` (?:boven|vanaf|minstens|minimaal|meer dan|duurder dan) ${geld}(?= )`), (a) => { uit.prijs = [a, uit.prijs?.[1] ?? 9999]; });
-  pak(/ (?:€ (\d{1,4})|(\d{1,4}) (?:euro|eur|punten))(?= )/, (a, b) => { uit.prijs ??= [0, a || b, 1]; }); // een cadeaukaart van € 20 kost 21 punten
+  pak(/ (?:€ (\d{1,4})|(\d{1,4}) (?:euro|eur))(?= )/, (a, b) => { uit.prijs ??= [0, a || b, 1]; });
 
   t = t.replace(/ (?:zonder|geen|niet) ([\p{L}]+)/gu, (_, w) => { const s = schoon(w); if (s === 'alcohol') return ' alcoholvrij '; if (ALLERGIE.test(s)) uit.let = `We kunnen niet beloven dat een product zonder ${w} is. Lees altijd het etiket.`; else if (!STOP.has(s)) uit.niet.push(stam(s)); return ' '; });
   for (const w of schoon(t).split(' ')) {
@@ -154,12 +155,12 @@ export function maakZoeker(producten) {
 }
 
 /** Producten die goed bij elkaar passen: dezelfde groep, soort of interesse. */
-export const verwant = (p, producten, n = 4) => producten.filter((x) => x.id !== p.id && x.over !== 0).map((x) => [x, (x.groep === p.groep ? 3 : 0) + (x.categorie === p.categorie ? 1 : 0) + x.interesse.split(' ').filter((i) => p.interesse.split(' ').includes(i)).length * 1.5 - Math.abs(x.munten - p.munten) / 30 - Math.abs(Math.min(x.van, 18) - Math.min(p.van, 18)) / 6])
+export const verwant = (p, producten, n = 4) => producten.filter((x) => x.id !== p.id && x.over !== 0 && !x.soort).map((x) => [x, (x.groep === p.groep ? 3 : 0) + (x.categorie === p.categorie ? 1 : 0) + x.interesse.split(' ').filter((i) => p.interesse.split(' ').includes(i)).length * 1.5 - Math.abs(x.munten - p.munten) / 30 - Math.abs(Math.min(x.van, 18) - Math.min(p.van, 18)) / 6])
   .sort((a, b) => b[1] - a[1]).slice(0, n).map(([x]) => x);
 
 /** Stelt een gevarieerd pakket samen dat het budget zo goed mogelijk benut. toeval: functie die 0 tot 1 geeft. */
 export function stelSamen(producten, budget, { interesses = [], leeftijd } = {}, toeval = Math.random) {
-  const kan = producten.filter((p) => p.over !== 0 && p.munten <= budget && p.categorie !== 'Cadeaukaarten en uitjes' && (!leeftijd || past(p, leeftijd)));
+  const kan = producten.filter((p) => p.over !== 0 && p.munten <= budget && p.categorie !== 'Eigen wens en cadeaukaart' && (!leeftijd || past(p, leeftijd)));
   let beste = [], top = -1;
   for (let poging = 0; poging < 40; poging++) {
     const l = [], cats = new Map(); let over = budget, punten = 0;

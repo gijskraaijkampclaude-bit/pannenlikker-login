@@ -78,10 +78,13 @@ CREATE TABLE IF NOT EXISTS herstel (sleutel TEXT PRIMARY KEY, account_id INTEGER
 // Kolommen van later datum. Ontbreken ze in een bestaande database, dan komen ze er bij het opstarten bij.
 export const EXTRA = {
   producten: { groep: "TEXT NOT NULL DEFAULT ''", van: 'INTEGER NOT NULL DEFAULT 0', tot: 'INTEGER NOT NULL DEFAULT 99', interesse: "TEXT NOT NULL DEFAULT ''", zoek: "TEXT NOT NULL DEFAULT ''", vraag: "TEXT NOT NULL DEFAULT ''",
-    opties: "TEXT NOT NULL DEFAULT ''", inhoud: "TEXT NOT NULL DEFAULT ''", voeding: "TEXT NOT NULL DEFAULT ''", bewaren: "TEXT NOT NULL DEFAULT ''", fabrikant: "TEXT NOT NULL DEFAULT ''", waarschuwing: "TEXT NOT NULL DEFAULT ''", foto_v: 'INTEGER NOT NULL DEFAULT 0' },
+    opties: "TEXT NOT NULL DEFAULT ''", inhoud: "TEXT NOT NULL DEFAULT ''", voeding: "TEXT NOT NULL DEFAULT ''", bewaren: "TEXT NOT NULL DEFAULT ''", fabrikant: "TEXT NOT NULL DEFAULT ''", waarschuwing: "TEXT NOT NULL DEFAULT ''", foto_v: 'INTEGER NOT NULL DEFAULT 0',
+    soort: "TEXT NOT NULL DEFAULT ''", bron: "TEXT NOT NULL DEFAULT ''", winkelprijs: 'INTEGER NOT NULL DEFAULT 0', gecheckt: "TEXT NOT NULL DEFAULT ''" },
   bedrijven: { adres: "TEXT NOT NULL DEFAULT ''", postcode: "TEXT NOT NULL DEFAULT ''", plaats: "TEXT NOT NULL DEFAULT ''", btw_id: "TEXT NOT NULL DEFAULT ''", factuur_email: "TEXT NOT NULL DEFAULT ''", telefoon: "TEXT NOT NULL DEFAULT ''" },
   acties: { offerte_op: 'TEXT', offerte: "TEXT NOT NULL DEFAULT ''", akkoord: "TEXT NOT NULL DEFAULT ''", inkoopnummer: "TEXT NOT NULL DEFAULT ''" },
   keuzes: { opmerking: "TEXT NOT NULL DEFAULT ''" },
 };
 // Oude soorten in een lopende actie, met de soorten waarin die producten nu staan.
-export const OUDE_SOORTEN = { 'Spel en ontspanning': 'Spellen en puzzels|Creatief|Boeken en schrijven', 'Klussen en tuin': 'Klussen en auto|Tuin en planten', 'Kinderen en dieren': 'Speelgoed|Baby en peuter|Huisdieren', Cadeaukaarten: 'Cadeaukaarten en uitjes' };
+const SPELEN = 'Spelen en maken', WARMTE = 'Verzorging en warmte', TECH = 'Elektronica en werk', BUITEN = 'Buiten en klussen', LOS = 'Eigen wens en cadeaukaart';
+export const OUDE_SOORTEN = { Verzorging: WARMTE, 'Kleding en accessoires': WARMTE, Elektronica: TECH, Thuiswerken: TECH, 'Muziek, film en gamen': TECH, 'Spellen en puzzels': SPELEN, Speelgoed: SPELEN, 'Baby en peuter': SPELEN, 'Boeken en schrijven': SPELEN,
+  Creatief: SPELEN, 'Spel en ontspanning': SPELEN, 'Kinderen en dieren': SPELEN, Huisdieren: LOS, Sport: BUITEN, 'Buiten en onderweg': BUITEN, 'Klussen en auto': BUITEN, 'Klussen en tuin': BUITEN, 'Tuin en planten': BUITEN, Cadeaukaarten: LOS, 'Cadeaukaarten en uitjes': LOS };

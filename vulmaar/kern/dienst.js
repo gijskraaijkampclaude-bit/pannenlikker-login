@@ -1,8 +1,8 @@
 import { SCHEMA, EXTRA, OUDE_SOORTEN } from './schema.js';
-import { PRODUCTEN, CATEGORIEEN, THEMAS, ontbreekt } from './producten.js';
+import { PRODUCTEN, CATEGORIEEN, THEMAS, VAKJE, WENS, KAART, ontbreekt, vakjesVoor } from './producten.js';
+import { BRONNEN, winkelVan } from './bronnen.js';
 
 export const DOORLOOP = 14;              // dagen tussen sluiten en bezorgen: inkopen, inpakken, versturen
-export const EENHEDEN = ['punten', 'munten', 'credits', 'euro'];
 export const KLEUREN = ['groen', 'blauw', 'rood', 'grijs'];
 const doosmaat = (ruimte) => ruimte <= 6 ? 'S' : ruimte <= 16 ? 'M' : 'L';
 const plusDagen = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * DAG).toISOString().slice(0, 10);
@@ -28,6 +28,11 @@ const getal = (v, veld, min, max) => {
   eis(Number.isInteger(n) && n >= min && n <= max, `${veld} moet een heel getal zijn van ${min} tot en met ${max}.`);
   return n;
 };
+/** Een budget of prijs gaat altijd in hele vakjes. */
+const heleVakjes = (v, veld, min, max) => { const n = getal(v, veld, min, max); eis(n % VAKJE === 0, `${veld} moet deelbaar zijn door ${VAKJE}. Eén vakje is € ${VAKJE}.`); return n; };
+const vakjes = (munten) => munten === VAKJE ? '1 vakje' : `${munten / VAKJE} vakjes`;
+/** De winkels waar een product te koop is: een verwijzing uit bronnen.js of een gewone link. */
+const bronnenVan = (bron) => bron.split(/\s+/).filter(Boolean).map((d) => { const [, n, ref] = /^(?:(\d+)\*)?(.+)$/.exec(d), b = BRONNEN[ref]; return { aantal: Number(n ?? 1), ...(b ? { naam: b[0], prijs: b[1], op: b[2], url: winkelVan(ref).url } : { naam: ref.replace(/^https?:\/\/(www\.)?/, '').split('/')[0], prijs: null, op: '', url: ref }) }; });
 const mailadres = (v, verplicht = true) => {
   const s = tekst(v, 'e-mailadres', 200, verplicht).toLowerCase();
   eis(!s || /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(s), 'Dit e-mailadres klopt niet.');
@@ -71,16 +76,20 @@ export function maakDienst(ctx) {
     for (const [k, soort] of Object.entries(kolommen)) if (!heeft.has(k)) db.exec(`ALTER TABLE ${tabel} ADD COLUMN ${k} ${soort}`);
   }
   { // Nieuwe producten erbij. Prijs, voorraad en etiket van bestaande producten blijven zoals het magazijn ze heeft gezet.
-    const bekend = new Map(db.all('SELECT id,groep FROM producten').map((p) => [p.id, p.groep]));
+    const bekend = new Map(db.all('SELECT id,bron,gecheckt FROM producten').map((p) => [p.id, p]));
     db.exec('BEGIN');
     for (const p of PRODUCTEN) {
-      const k = Object.keys(p);
-      if (!bekend.has(p.id)) db.run(`INSERT INTO producten (${k}) VALUES (${k.map(() => '?')})`, Object.values(p));
-      else if (p.opties) db.run("UPDATE producten SET vraag=?,opties=? WHERE id=? AND opties=''", [p.vraag, p.opties, p.id]);
-      if (bekend.has(p.id) && !bekend.get(p.id)) db.run('UPDATE producten SET categorie=?,groep=?,van=?,tot=?,interesse=?,zoek=?,vraag=?,volgorde=? WHERE id=?', [p.categorie, p.groep, p.van, p.tot, p.interesse, p.zoek, p.vraag, p.volgorde, p.id]);
+      const k = Object.keys(p), oud = bekend.get(p.id);
+      if (!oud) db.run(`INSERT INTO producten (${k}) VALUES (${k.map(() => '?')})`, Object.values(p));
+      else {
+        // Andere winkel of samenstelling: het product is anders geworden. Alleen een nieuwere prijscontrole: dan volgen de prijzen.
+        const zet = oud.bron !== p.bron ? k.filter((x) => x !== 'id') : p.gecheckt > oud.gecheckt ? ['munten', 'inkoop', 'winkelprijs', 'gecheckt'] : [];
+        if (zet.length) db.run(`UPDATE producten SET ${zet.map((x) => x + '=?')} WHERE id=?`, [...zet.map((x) => p[x]), p.id]);
+      }
     }
+    db.run('UPDATE producten SET actief=0 WHERE munten%?<>0', [VAKJE]); // van vóór de vakjes en niet meer in het assortiment
     for (const a of db.all("SELECT id,soorten FROM acties WHERE soorten<>''")) {
-      const n = a.soorten.split('|').map((x) => OUDE_SOORTEN[x] ?? x).join('|');
+      const n = [...new Set(a.soorten.split('|').map((x) => OUDE_SOORTEN[x] ?? x))].join('|');
       if (n !== a.soorten) db.run('UPDATE acties SET soorten=? WHERE id=?', [n, a.id]);
     }
     db.exec('COMMIT');
@@ -113,7 +122,7 @@ export function maakDienst(ctx) {
   };
 
   // --- gedeeld -------------------------------------------------------------
-  const PUBLIEK = 'id,merk,naam,categorie,groep,van,tot,interesse,zoek,vraag,opties,omschrijving,munten,btw,allergenen,ingredienten,inhoud,voeding,bewaren,fabrikant,waarschuwing,labels,gecontroleerd,foto_v,volgorde';
+  const PUBLIEK = 'id,merk,naam,categorie,groep,van,tot,interesse,zoek,vraag,opties,omschrijving,munten,btw,allergenen,ingredienten,inhoud,voeding,bewaren,fabrikant,waarschuwing,labels,gecontroleerd,foto_v,volgorde,soort';
   // Hoe vaak een product in een doorgegeven pakket zat. Onder de vijf tonen we niets, zodat het nooit over één persoon gaat.
   const populair = () => new Map(db.all("SELECT k.product_id id, COUNT(*) n FROM keuzes k JOIN medewerkers m ON m.id=k.medewerker_id WHERE m.status='klaar' AND m.automatisch=0 GROUP BY k.product_id HAVING n>=5").map((r) => [r.id, r.n]));
   // Alleen bevestigde dozen tellen mee voor een beperkte oplage.
@@ -177,7 +186,7 @@ export function maakDienst(ctx) {
   });
 
   const link = (m) => `${ctx.adres || ''}/#c-${m.code}`;
-  const tegoed = (a, m) => a.eenheid === 'euro' ? `€ ${m.budget ?? a.budget}` : `${m.budget ?? a.budget} ${a.eenheid}`;
+  const tegoed = (a, m) => vakjes(m.budget ?? a.budget);
   const uitnodiging = (a, m) => mail(m.email, `${a.bedrijf}: stel je pakket samen`,
     `Hallo ${m.naam},\n\n${a.bedrijf} geeft je ${tegoed(a, m)} om zelf een pakket samen te stellen.\n` +
     (a.boodschap ? `\n"${a.boodschap}"\n` : '') +
@@ -304,7 +313,7 @@ export function maakDienst(ctx) {
     const { m, a } = mijn(s, i);
     return {
       naam: m.naam, bedrijf: a.bedrijf, boodschap: a.boodschap, budget: m.budget ?? a.budget, start: a.start, deadline: a.deadline, bezorgd: a.bezorgd,
-      eenheid: a.eenheid, kleur: a.kleur, logo: a.logo, wacht: a.status === 'open' && vandaag() < a.start, account: !!m.account_id,
+      kleur: a.kleur, logo: a.logo, wacht: a.status === 'open' && vandaag() < a.start, account: !!m.account_id,
       levering: a.levering, adressen: vestigingen(a), vestiging: m.vestiging || vestigingen(a)[0], magDoneren: !!a.doneren, open: magKiezen(a), status: m.status,
       automatisch: !!m.automatisch, pak: m.pak, gekozenLevering: m.levering, plaats: m.adres ? JSON.parse(m.adres).plaats : '', doneer: !!m.doneer, // straat en postcode gaan nooit terug naar het scherm
       bedankje: db.get("SELECT tekst FROM berichten WHERE medewerker_id=? AND soort='bedankt'", [m.id])?.tekst ?? '', magMelden: m.pak === 'verzonden', gemeld: !!db.get("SELECT 1 x FROM berichten WHERE medewerker_id=? AND soort='probleem' AND afgehandeld=0", [m.id]),
@@ -321,13 +330,13 @@ export function maakDienst(ctx) {
       const p = db.get('SELECT * FROM producten WHERE id=? AND actief=1', [String(it?.id)]);
       eis(p && mag(a, p), 'Een product in je pakket is niet meer leverbaar. Haal het eruit en probeer het opnieuw.', 409);
       eis(!gezien.has(p.id), 'Een product staat dubbel in je pakket.'); gezien.add(p.id);
-      const n = getal(it.aantal, 'Aantal', 1, 20), rest = over(p, m.id);
+      const wens = p.soort === WENS, n = getal(it.aantal, wens ? 'De prijs van je wens, in vakjes,' : 'Aantal', wens ? 3 : 1, p.soort === KAART ? 30 : 20), rest = over(p, m.id);
       eis(rest === null || n <= rest, `Van ${p.naam} zijn er niet genoeg meer.`, 409);
-      const o = tekst(it.opmerking, 'antwoord', 120, false);
+      const o = tekst(it.opmerking, 'antwoord', wens ? 400 : 120, false);
       eis(!af || !p.vraag || (p.opties ? p.opties.split('|').includes(o) : o), `Beantwoord nog de vraag bij ${p.naam}: ${p.vraag}`);
       munten += n * p.munten; rijen.push([m.id, p.id, n, p.munten, p.vraag ? o : '']);
     }
-    eis(munten <= budget, `Je pakket kost ${munten} ${a.eenheid} en je hebt er ${budget}.`);
+    eis(munten <= budget, `Je pakket is ${vakjes(munten)} en je hebt er ${budget / VAKJE}.`);
     db.run('DELETE FROM keuzes WHERE medewerker_id=?', [m.id]);
     for (const r of rijen) db.run('INSERT INTO keuzes (medewerker_id,product_id,aantal,munten,opmerking) VALUES (?,?,?,?,?)', r);
   };
@@ -383,7 +392,7 @@ export function maakDienst(ctx) {
 
   const persoon = {
     ...medewerker,
-    pakketten: (s) => db.all(`SELECT m.id,m.status,m.pak,a.naam actie,a.deadline,a.bezorgd,a.eenheid,COALESCE(m.budget,a.budget) budget,b.naam bedrijf
+    pakketten: (s) => db.all(`SELECT m.id,m.status,m.pak,a.naam actie,a.deadline,a.bezorgd,COALESCE(m.budget,a.budget) budget,b.naam bedrijf
       FROM medewerkers m JOIN acties a ON a.id=m.actie_id JOIN bedrijven b ON b.id=a.bedrijf_id WHERE m.account_id=? ORDER BY m.id DESC`, [s.ref]),
     'account.verwijderen'(s) {
       tx(() => { db.run("DELETE FROM sessies WHERE rol='persoon' AND ref=?", [s.ref]); db.run('DELETE FROM accounts WHERE id=?', [s.ref]); });
@@ -400,15 +409,15 @@ export function maakDienst(ctx) {
     eis(start <= deadline, 'De eerste keuzedag moet vóór de sluitdatum liggen.');
     eis(bezorgd >= plusDagen(deadline, DOORLOOP), `Tussen sluiten en bezorgen hebben we ${DOORLOOP} dagen nodig. Bezorgen kan vanaf ${netjes(plusDagen(deadline, DOORLOOP))}.`);
   };
-  const VELDEN = ['naam', 'budget', 'start', 'deadline', 'bezorgd', 'herinner', 'eenheid', 'soorten', 'levering', 'adres', 'boodschap', 'kleur', 'logo', 'doneren', 'geen_keuze'];
+  const VELDEN = ['naam', 'budget', 'start', 'deadline', 'bezorgd', 'herinner', 'soorten', 'levering', 'adres', 'boodschap', 'kleur', 'logo', 'doneren', 'geen_keuze'];
   const actieInvoer = (i) => {
     const levering = keuze(i.levering, 'levering', ['bedrijf', 'thuis', 'keuze']);
     const start = datum(i.start, 'eerste keuzedag'), deadline = datum(i.deadline, 'sluitdatum'), bezorgd = datum(i.bezorgd, 'bezorgdatum');
     planning(start, deadline, bezorgd);
     const soorten = Array.isArray(i.soorten) ? CATEGORIEEN.filter((c) => i.soorten.includes(c)) : [];
     eis(soorten.length, 'Kies minstens één soort producten.');
-    return [tekst(i.naam, 'naam van de actie', 100), getal(i.budget, 'Budget', ...BUDGET), start, deadline, bezorgd, getal(i.herinner, 'Herinnering', 0, 30),
-      keuze(i.eenheid, 'de eenheid', EENHEDEN), soorten.length === CATEGORIEEN.length ? '' : soorten.join('|'), levering,
+    return [tekst(i.naam, 'naam van de actie', 100), heleVakjes(i.budget, 'Budget', ...BUDGET), start, deadline, bezorgd, getal(i.herinner, 'Herinnering', 0, 30),
+      soorten.length === CATEGORIEEN.length ? '' : soorten.join('|'), levering,
       adressen(i.adres), tekst(i.boodschap, 'boodschap', 600, false), keuze(i.kleur, 'de kleur', KLEUREN), logo(i.logo),
       i.doneren ? 1 : 0, keuze(i.geen_keuze, 'wat er gebeurt zonder keuze', ['standaard', 'niets'])];
   };
@@ -496,7 +505,7 @@ export function maakDienst(ctx) {
         const d = r.split(/[,;\t]/).map((x) => x.trim());
         eis(d[0] && d[0].length <= 120 && !d[0].includes('@'), `Regel ${n + 1}: begin met een naam, dan een komma en het e-mailadres.`);
         const budget = d[2] ? Number(d[2].replace(/^€\s*/, '')) : null;
-        eis(budget === null || (Number.isInteger(budget) && budget >= BUDGET[0] && budget <= BUDGET[1]), `Regel ${n + 1}: het budget moet een heel getal zijn van ${BUDGET[0]} tot en met ${BUDGET[1]}.`);
+        eis(budget === null || (Number.isInteger(budget) && budget >= BUDGET[0] && budget <= BUDGET[1] && budget % VAKJE === 0), `Regel ${n + 1}: het budget moet deelbaar zijn door ${VAKJE}, van ${BUDGET[0]} tot en met ${BUDGET[1]}.`);
         try { return { naam: d[0], email: mailadres(d[1] ?? '', false), budget }; }
         catch { throw new Fout(`Regel ${n + 1}: het e-mailadres "${d[1].slice(0, 60)}" klopt niet.`); }
       });
@@ -519,7 +528,7 @@ export function maakDienst(ctx) {
       const m = db.get('SELECT * FROM medewerkers WHERE id=? AND actie_id=?', [Number(i.medewerker) || 0, a.id]);
       eis(m, 'Deze medewerker staat niet in de lijst.', 404);
       eis(a.status === 'concept' || (a.status === 'open' && m.status === 'uitgenodigd'), `${m.naam} is al begonnen of de actie wordt nagekeken. Het budget staat vast.`, 409);
-      db.run('UPDATE medewerkers SET budget=? WHERE id=?', [i.budget === '' || i.budget === null ? null : getal(i.budget, 'Budget', ...BUDGET), m.id]);
+      db.run('UPDATE medewerkers SET budget=? WHERE id=?', [i.budget === '' || i.budget === null ? null : heleVakjes(i.budget, 'Budget', ...BUDGET), m.id]);
       return actieDetail(a);
     },
     'medewerker.verwijderen'(s, i) {
@@ -549,10 +558,10 @@ export function maakDienst(ctx) {
     if (pak === 'verzonden' && m.pak !== 'verzonden') mail(m.email, 'Je pakket is onderweg', `Hallo ${m.naam},\n\nJe pakket is verzonden en komt uiterlijk ${netjes(m.bezorgd)} aan, ${m.levering === 'thuis' ? 'bij je thuis' : `op ${m.vestiging || 'je werk'}`}. Klopt er iets niet? Meld het via ${link(m)}`);
   };
 
-  const inkooplijst = () => db.all(`SELECT p.id,p.merk,p.naam,p.vraag,p.leverancier,p.eenheid,p.plank,p.inkoop,SUM(k.aantal) nodig
+  const inkooplijst = () => db.all(`SELECT p.id,p.merk,p.naam,p.vraag,p.leverancier,p.eenheid,p.plank,p.inkoop,p.soort,p.bron,p.winkelprijs,p.gecheckt,SUM(k.aantal) nodig
       FROM keuzes k JOIN medewerkers m ON m.id=k.medewerker_id JOIN acties a ON a.id=m.actie_id JOIN producten p ON p.id=k.product_id
       WHERE a.status='gesloten' GROUP BY p.id ORDER BY p.leverancier,p.naam`)
-    .map((r) => { const bestel = Math.ceil(Math.max(0, r.nodig - r.plank) / r.eenheid) * r.eenheid; return { ...r, bestel, bedrag: bestel * r.inkoop, opmerkingen: !r.vraag ? '' : db.all("SELECT k.aantal,k.opmerking FROM keuzes k JOIN medewerkers m ON m.id=k.medewerker_id JOIN acties a ON a.id=m.actie_id WHERE a.status='gesloten' AND k.product_id=?", [r.id]).map((o) => `${o.aantal}× ${o.opmerking || 'onbekend'}`).join(', ') }; });
+    .map((r) => { const bestel = Math.ceil(Math.max(0, r.nodig - r.plank) / r.eenheid) * r.eenheid; return { ...r, bestel, bedrag: bestel * r.inkoop, bronnen: bronnenVan(r.bron), antwoorden: !r.vraag && r.soort !== KAART ? [] : db.all("SELECT m.id medewerker,m.naam,k.aantal,k.munten,k.opmerking FROM keuzes k JOIN medewerkers m ON m.id=k.medewerker_id JOIN acties a ON a.id=m.actie_id WHERE a.status='gesloten' AND k.product_id=? ORDER BY m.naam", [r.id]) }; });
   // Eén doorlopende reeks per jaar, zonder gaten: een nummer ontstaat pas als de factuur echt wordt opgeslagen.
   const factuurOpslaan = (a, soort, van, ex, incl, inhoud, termijn) => tx(() => {
     const j = vandaag().slice(0, 4), n = db.get("SELECT COALESCE(MAX(CAST(SUBSTR(nummer,6) AS INTEGER)),0)+1 n FROM facturen WHERE nummer LIKE ?", [`${j}-%`]).n, nummer = `${j}-${String(n).padStart(4, '0')}`;
@@ -566,15 +575,30 @@ export function maakDienst(ctx) {
     const van = getal(i.van, 'Leeftijd vanaf', 0, 99), tot = getal(i.tot, 'Leeftijd tot', 0, 99); eis(van <= tot, 'De eerste leeftijd moet lager zijn dan de tweede.');
     const opties = tekst(i.opties, 'keuzes', 400, false).split(/[|,]/).map((x) => x.trim()).filter(Boolean);
     const p = { merk: tekst(i.merk, 'merk', 80, false) || 'Ongemerkt', naam: tekst(i.naam, 'naam', 120), categorie: keuze(i.categorie, 'de soort', CATEGORIEEN), groep: tekst(i.groep, 'groep', 80), omschrijving: tekst(i.omschrijving, 'omschrijving', 600),
-      munten: getal(i.munten, 'Punten', 1, 1000), inkoop: getal(i.inkoop, 'Inkoop in centen', 0, 1e6), btw: keuze(Number(i.btw), 'het btw-tarief', [0, 9, 21]), ruimte: getal(i.ruimte, 'Ruimte in de doos', 1, 100), leverancier: tekst(i.leverancier, 'leverancier', 120), eenheid: getal(i.eenheid, 'Per verpakking', 1, 10000),
+      munten: heleVakjes(i.munten, 'De prijs', VAKJE, 1000), inkoop: getal(i.inkoop, 'Inkoop in centen', 0, 1e6), btw: keuze(Number(i.btw), 'het btw-tarief', [0, 9, 21]), ruimte: getal(i.ruimte, 'Ruimte in de doos', 1, 100), leverancier: tekst(i.leverancier, 'leverancier', 120), eenheid: getal(i.eenheid, 'Per verpakking', 1, 10000),
       plank: getal(i.plank, 'Op voorraad', 0, 1e6), maximaal: i.maximaal === '' || i.maximaal === null || i.maximaal === undefined ? null : getal(i.maximaal, 'Oplage', 0, 1e6), van, tot, zoek: tekst(i.zoek, 'zoekwoorden', 400, false).toLowerCase(), vraag: tekst(i.vraag, 'vraag', 120, !!opties.length), opties: opties.join('|'), labels: lijstje(i.labels),
       inhoud: tekst(i.inhoud, 'inhoud', 200, false), ingredienten: tekst(i.ingredienten, 'ingrediënten', 3000, false), allergenen: tekst(i.allergenen, 'allergenen', 500, false), voeding: tekst(i.voeding, 'voedingswaarde', 1000, false), bewaren: tekst(i.bewaren, 'bewaaradvies', 300, false), fabrikant: tekst(i.fabrikant, 'fabrikant', 400, false), waarschuwing: tekst(i.waarschuwing, 'waarschuwing', 600, false),
+      bron: tekst(i.bron, 'bron', 600, false), winkelprijs: getal(i.winkelprijs || 0, 'Winkelprijs in centen', 0, 1e6), gecheckt: i.gecheckt ? datum(i.gecheckt, 'dag van de prijscontrole') : '',
       actief: i.actief ? 1 : 0, gecontroleerd: i.gecontroleerd ? 1 : 0 };
+    eis(p.bron.split(/\s+/).every((d) => !d || BRONNEN[d.replace(/^\d+\*/, '')] || /^https:\/\/[^\s"'<>]+$/.test(d)), 'Vul als bron een link in die begint met https://.');
+    const laagst = p.btw === 0 ? Math.ceil(p.inkoop / (VAKJE * 100)) : vakjesVoor(p.inkoop); eis(p.munten >= laagst * VAKJE, `Met deze inkoop moet dit product minstens ${vakjes(laagst * VAKJE)} kosten, anders leggen we erop toe.`);
     const mis = p.gecontroleerd ? ontbreekt(p) : []; eis(!mis.length, `Als gecontroleerd bewaren kan nog niet. Vul eerst in: ${mis.join(', ')}.`);
     return p;
   };
   const fotoOpslaan = (id, v) => { const b = beeld(v, 'foto'); if (b) { db.run('INSERT INTO fotos VALUES (?,?) ON CONFLICT(product_id) DO UPDATE SET data=excluded.data', [id, b]); db.run('UPDATE producten SET foto_v=foto_v+1 WHERE id=?', [id]); } };
+  const metBron = (id) => { const p = db.get('SELECT * FROM producten WHERE id=?', [id]); return { ...p, bronnen: bronnenVan(p.bron) }; };
   const beheer = {
+    // Een eigen wens die niet te koop is, wordt een cadeaukaart met dezelfde waarde. De medewerker krijgt daar bericht van.
+    'wens.kaart'(_, i) {
+      const k = db.get("SELECT k.*,m.naam,m.email,m.actie_id FROM keuzes k JOIN medewerkers m ON m.id=k.medewerker_id JOIN acties a ON a.id=m.actie_id JOIN producten p ON p.id=k.product_id WHERE k.medewerker_id=? AND p.soort=? AND a.status='gesloten'", [Number(i.medewerker) || 0, WENS]);
+      const kaart = db.get('SELECT * FROM producten WHERE soort=? AND actief=1', [KAART]); eis(k && kaart, 'Deze wens kun je nu niet omzetten.', 409);
+      tx(() => {
+        db.run('DELETE FROM keuzes WHERE medewerker_id=? AND product_id=?', [k.medewerker_id, k.product_id]);
+        db.run('INSERT INTO keuzes (medewerker_id,product_id,aantal,munten) VALUES (?,?,?,?) ON CONFLICT(medewerker_id,product_id) DO UPDATE SET aantal=aantal+excluded.aantal', [k.medewerker_id, kaart.id, k.aantal, kaart.munten]);
+        mail(k.email, 'Je wens is een cadeaukaart geworden', `Hallo ${k.naam},\n\nWat je zelf uitzocht, konden we niet voor je krijgen: ${k.opmerking}\n\nDaarom zit er een cadeaukaart van € ${k.aantal * k.munten} in je pakket. Zo kun je het zelf nog kopen of iets anders kiezen.`);
+      });
+      return beheer.inkoop();
+    },
     overzicht: () => ({
       acties: db.all(`SELECT a.*, b.naam bedrijf, b.contact, b.kvk FROM acties a JOIN bedrijven b ON b.id=a.bedrijf_id WHERE a.status<>'concept' ORDER BY a.deadline`)
         .map((a) => {
@@ -702,19 +726,19 @@ export function maakDienst(ctx) {
       });
       return beheer.paklijst(_, { id: a.id });
     },
-    producten: () => db.all('SELECT * FROM producten ORDER BY volgorde'),
+    producten: () => db.all('SELECT * FROM producten ORDER BY volgorde').map((p) => ({ ...p, bronnen: bronnenVan(p.bron) })),
     'product.wijzigen'(_, i) {
       const id = String(i.id), p = productInvoer(i), k = Object.keys(p);
       eis(db.get('SELECT 1 x FROM producten WHERE id=?', [id]), 'Dit product bestaat niet.', 404);
       tx(() => { db.run(`UPDATE producten SET ${k.map((x) => x + '=?')} WHERE id=?`, [...Object.values(p), id]); fotoOpslaan(id, i.foto); });
-      return db.get('SELECT * FROM producten WHERE id=?', [id]);
+      return metBron(id);
     },
     'product.maken'(_, i) {
       const p = productInvoer(i); eis(i.foto, 'Kies een foto van het product.');
       const id = `${p.naam.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}-${nieuweCode().slice(0, 4).toLowerCase()}`;
       const rij = { id, ...p, volgorde: db.get('SELECT COALESCE(MAX(volgorde),0)+1 n FROM producten').n }, k = Object.keys(rij);
       tx(() => { db.run(`INSERT INTO producten (${k}) VALUES (${k.map(() => '?')})`, Object.values(rij)); fotoOpslaan(id, i.foto); });
-      return db.get('SELECT * FROM producten WHERE id=?', [id]);
+      return metBron(id);
     },
     'probleem.afhandelen'(_, i) {
       db.run("UPDATE berichten SET afgehandeld=1-afgehandeld WHERE soort='probleem' AND id=?", [Number(i.id) || 0]);

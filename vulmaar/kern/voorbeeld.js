@@ -15,7 +15,7 @@ export function vulVoorbeeld(dienst) {
   r('instellingen.bewaren', beheer, VOORBEELD_GEGEVENS); r('gegevens.bewaren', hr, KLANT);
   const akkoord = (id) => { r('offerte.sturen', beheer, { id }); r('offerte.akkoord', hr, { id, ...KLANT, tekenaar: 'Marit van Dalen', voorwaarden: true, verwerker: true, inkoopnummer: '' }); };
   const over = (dagen) => new Date(Date.parse(dienst.vandaag() + 'T12:00:00Z') + dagen * 864e5).toISOString().slice(0, 10);
-  const basis = { start: dienst.vandaag(), herinner: 3, eenheid: 'punten', soorten: CATEGORIEEN, kleur: 'groen', logo: '', levering: 'keuze', adres: 'Handelskade 12, 1234 AB Voorbeeldstad\nWerkplaats Noord, Dokweg 4, 1234 CD Voorbeeldstad', doneren: true, geen_keuze: 'standaard' };
+  const basis = { start: dienst.vandaag(), herinner: 3, soorten: CATEGORIEEN, kleur: 'groen', logo: '', levering: 'keuze', adres: 'Handelskade 12, 1234 AB Voorbeeldstad\nWerkplaats Noord, Dokweg 4, 1234 CD Voorbeeldstad', doneren: true, geen_keuze: 'standaard' };
   const mk = (extra, namen) => {
     const { id } = r('actie.maken', hr, { ...basis, ...extra });
     r('medewerkers.toevoegen', hr, { id, lijst: namen.map((n) => `${n}, ${n.toLowerCase().replace(/[^a-z]+/g, '.')}@voorbeeld.nl${n === 'Kees Mulder' ? ', 75' : ''}`).join('\n') });
@@ -25,15 +25,16 @@ export function vulVoorbeeld(dienst) {
   const vul = (id, i, keuze, levering) => {
     const m = dienst.codes(id)[i];
     const s = r('code', null, { code: m.code }).sessie;
-    r('doos.sluiten', s, { items: keuze.map((k) => ({ id: k, aantal: 1 })), levering, doneer: i % 3 === 0,
+    r('doos.sluiten', s, { items: keuze.map((k) => typeof k === 'string' ? { id: k, aantal: 1 } : k), levering, doneer: i % 3 === 0,
       adres: { straat: `Voorbeeldlaan ${i + 3}`, postcode: '1234 AB', plaats: 'Voorbeeldstad' } });
   };
-  const SETS = [['jbl','tony-melk'],['bertolli','old-amsterdam','fuet','toast','verstegen'],['bolsius','kneipp','handcreme','merci'],
-    ['jumbo-puzzel','cacao','stroopwafels','lotus'],['kookboek','pasta','balsamico'],['bubbels','noten','chips','uno','honing']];
+  const kaart = (aantal) => ({ id: 'kaart', aantal }), wens = (aantal, opmerking) => ({ id: 'wens', aantal, opmerking });
+  const SETS = [['retrospeaker', 'tony-melk'], ['bertolli', 'noten', 'cashews', 'verstegen', 'bubbels'], [wens(5, 'Kookboek met recepten uit de Achterhoek, € 23,95'), 'merci', 'handcreme'],
+    ['jumbo-puzzel', 'marshmallow', 'stroopwafels', kaart(3)], ['santoku', 'schort', 'truffelolie', 'cashews', kaart(3)], ['plaid', 'pukka', 'chips', 'rummikub']];
 
   const zomer = mk({ naam: 'Bedankje na de verbouwing', budget: 45, deadline: over(1), bezorgd: over(16), boodschap: 'Wat een klus was dat. Bedankt!' }, NAMEN.slice(0, 10));
   akkoord(zomer);
-  for (let i = 0; i < 5; i++) vul(zomer, i, SETS[i].slice(0, 2), i % 2 ? 'thuis' : 'bedrijf');
+  for (let i = 0; i < 5; i++) vul(zomer, i, SETS[i].slice(0, 3), i % 2 ? 'thuis' : 'bedrijf');
   r('actie.sluiten', beheer, { id: zomer });
   r('inkoop.ontvangen', beheer, { acties: [zomer] });
   r('factuur.maken', beheer, { id: zomer });
