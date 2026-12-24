@@ -41,7 +41,7 @@ const orde = Array.from({ length: 40 }, (_, i) => (i * 17 + 5) % 40);
 /** Zodra het assortiment er is: aantallen, echte prijzen en de voorbeelddoos. */
 export function vulThuis(tarief, producten) {
   $$('[data-aantal]').forEach((e) => { e.textContent = producten.length; });
-  $('#vanaf').textContent = euro(2500 + tarief.inpak);
+  $('#vanaf').textContent = euro(2500 + tarief.inpak, tarief.inpak % 100 ? 2 : 0);
   proef(new Map(producten.map((p) => [p.id, p])));
   const f = $('#prijsform'), rij = $('#prijs .nachtrij'); rij.innerHTML = nachtrij(40); const ramen = $$('[data-nr]', rij);
   const reken = (e) => {

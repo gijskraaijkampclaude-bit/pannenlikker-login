@@ -26,5 +26,5 @@ console.log(`inkoop ${(A.inkoop * 100).toFixed(1)}% | omzet per pakket ${e(p.omz
 const i0 = p.inkoop; console.log(`inkoop ${e(i0)} | breuk ${e(i0 * A.breuk)} | doos ${e(A.doos)} | inpakken ${e(A.minuten / 60 * A.uurloon)} | bezorgen ${e(A.thuis * A.bezorging + (1 - A.thuis) * A.palletPerDoos)}`);
 for (const n of [150, 500, 1000, 2500]) console.log(n, 'pakketten: omzet', Math.round(n * p.omzet), 'resultaat', Math.round(n * p.over - vast), 'inkoop vooraf', Math.round(n * p.inkoop));
 for (const k of [10, 20]) { const r = perDoos({ ...A, inkoop: A.inkoop * (1 - k / 100) }); console.log(k + '% korting bij inkoop: over', e(r.over), '| break-even', Math.ceil(vast / r.over)); }
-{ const r = perDoos(); console.log('inpakken 10,00 in plaats van 7,50: over', e(r.over + 2.5), '| break-even', Math.ceil(vast / (r.over + 2.5))); }
+{ const p60 = (thuis) => .6 * (50 + (TARIEF.inpak + (thuis ? TARIEF.thuis : 0)) / 100); console.log('voorschot van 60% per pakket:', e(p60(1)), 'als thuisbezorgen mag,', e(p60(0)), 'als alles naar het werk gaat'); }
 console.log('inkoop 5 procentpunt duurder:', e(perDoos({ ...A, inkoop: A.inkoop + .05 }).over), '| 15 minuten inpakken:', e(perDoos({ ...A, minuten: 15 }).over));

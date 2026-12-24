@@ -8,14 +8,14 @@ import { nodeCtx, maakServer } from '../server.js';
 
 const WW = 'geheim-genoeg';
 const BASIS = { naam: 'Kerst', budget: 50, start: '2027-11-01', deadline: '2027-11-20', bezorgd: '2027-12-10', herinner: 0, soorten: CATEGORIEEN, kleur: 'groen', logo: '', levering: 'keuze', adres: 'Straat 1', doneren: true, geen_keuze: 'standaard' };
-function opzet(actie = {}, lijst = 'Anna, anna@x.nl\nBert, bert@x.nl') {
+function opzet(actie = {}, lijst = 'Anna, anna@x.nl\nBert, bert@x.nl', voorschot = 0) { // zonder voorschot, behalve waar een test daarover gaat
   let t = Date.parse('2027-11-01T10:00:00Z');
   const ctx = nodeCtx(':memory:', { nu: () => t, minimum: 1 });
   const d = maakDienst(ctx); d.maakBeheerder('b@x.nl', WW);
   const r = (n, s, i) => d.roep(n, s?.token, i);
   const beheer = r('inloggen', null, { email: 'B@x.nl', wachtwoord: WW }).sessie;
   const hr = r('registreren', null, { bedrijf: 'Test BV', naam: 'Hr', kvk: '12345678', email: 'hr@x.nl', wachtwoord: WW }).sessie;
-  r('instellingen.bewaren', beheer, { ...VOORBEELD_GEGEVENS, meldmail: '' });
+  r('instellingen.bewaren', beheer, { ...VOORBEELD_GEGEVENS, meldmail: '', voorschot });
   const { id } = r('actie.maken', hr, { ...BASIS, ...actie });
   r('medewerkers.toevoegen', hr, { id, lijst });
   const start = () => { r('actie.indienen', hr, { id }); r('offerte.sturen', beheer, { id }); r('offerte.akkoord', hr, { id, ...AKKOORD }); return d.codes(id).map((m) => r('code', null, { code: m.code }).sessie); };
@@ -79,8 +79,8 @@ test('kosten tellen precies op, met btw per tarief', () => {
   r('doos.sluiten', a, { items: [it('senseo', 2), it('geurkaars-rood')], levering: 'thuis', adres: ADRES, doneer: true }); // 30 laag, 10 hoog, 10 gedoneerd
   r('doos.sluiten', b, { items: [], levering: 'bedrijf', doneer: true }); // hele budget gedoneerd, geen doos
   const k = r('actie', hr, { id }).kosten;
-  assert.deepEqual([k.laag, k.hoog, k.inpak, k.bezorg, k.donatie, k.dozen], [3000, 1000, 750, 850, 6000, 1]);
-  assert.equal(k.btw9, 270); assert.equal(k.btw21, 546); assert.equal(k.ex, 11600); assert.equal(k.incl, 12416);
+  assert.deepEqual([k.laag, k.hoog, k.inpak, k.bezorg, k.donatie, k.dozen], [3000, 1000, 1000, 850, 6000, 1]);
+  assert.equal(k.btw9, 270); assert.equal(k.btw21, 599); assert.equal(k.ex, 11850); assert.equal(k.incl, 12719);
 });
 
 test('een prijswijziging raakt een gesloten doos niet', () => {
@@ -198,7 +198,7 @@ test('eigen budget, soorten en vestiging', () => {
   fout(() => r('medewerkers.toevoegen', hr, { id, lijst: 'Cor, c@x.nl, veel' }), /budget/);
   const [a, b] = start();
   assert.deepEqual([r('doos', a).budget, r('doos', b).budget], [80, 50]);
-  assert.equal(r('actie', hr, { id }).kosten.maximaal, 13000 + 2 * 1600);
+  assert.equal(r('actie', hr, { id }).kosten.maximaal, 13000 + 2 * 1850);
   assert.deepEqual([...new Set(r('doos', a).producten.map((p) => p.categorie))].sort(), ['Koffie en thee', 'Koken']);
   fout(() => r('doos.bewaren', a, { items: [it('rummikub')] }), /niet meer leverbaar/);
   fout(() => r('doos.sluiten', a, { items: [it('senseo')], levering: 'bedrijf', vestiging: 'Elders' }), /geldige/);
@@ -225,7 +225,7 @@ test('cadeaukaarten hebben geen btw en een logo moet een plaatje zijn', () => {
   const { r, hr, id, start } = opzet({ geen_keuze: 'niets' });
   fout(() => r('actie.wijzigen', hr, { ...BASIS, id, logo: 'data:image/svg+xml;base64,AAAA' }), /logo/);
   const [a] = start(); r('doos.sluiten', a, { items: [it('kaart', 5)], levering: 'bedrijf' });
-  const k = r('actie', hr, { id }).kosten; assert.deepEqual([k.kaarten, k.btw9, k.ex], [2500, 0, 3250]);
+  const k = r('actie', hr, { id }).kosten; assert.deepEqual([k.kaarten, k.btw9, k.ex], [2500, 0, 3500]);
 });
 
 test('wachtwoord vergeten: eenmalige link, geen lek over wie een account heeft', () => {
@@ -315,7 +315,7 @@ test('offerte: pas na akkoord met naam en voorwaarden gaat een actie open', () =
   const { r, d, hr, beheer, id } = opzet();
   r('actie.indienen', hr, { id }); fout(() => r('offerte.akkoord', hr, { id, ...AKKOORD }), /geen offerte/);
   r('offerte.sturen', beheer, { id }); fout(() => r('offerte.sturen', beheer, { id }), /geen offerte/);
-  const { offerte: o } = r('actie', hr, { id }); assert.deepEqual([o.aantal, o.maximaal, o.geldig], [2, 13200, '2027-11-15']);
+  const { offerte: o } = r('actie', hr, { id }); assert.deepEqual([o.aantal, o.maximaal, o.geldig], [2, 13700, '2027-11-15']);
   fout(() => r('medewerkers.toevoegen', hr, { id, lijst: 'Extra' }), /offerte ligt klaar/);
   fout(() => r('offerte.akkoord', hr, { id, ...AKKOORD, verwerker: false }), /verwerkersovereenkomst/);
   fout(() => r('offerte.akkoord', hr, { id, ...AKKOORD, adres: '' }), /straat/);
@@ -346,6 +346,23 @@ test('facturen: doorlopende nummers, vaste inhoud, creditnota', () => {
   assert.equal(r('factuur.maken', beheer, { id }).nummer, '2027-0003');
   r('factuur.betaald', beheer, { id: f.id }); assert.equal(r('facturen', hr).at(-1).betaald, '2027-11-01');
   const ander = r('registreren', null, { bedrijf: 'Ander', naam: 'X', kvk: '87654321', email: 'a@a.nl', wachtwoord: WW }).sessie; fout(() => r('factuur', ander, { id: f.id }), /bestaat niet/); fout(() => r('factuur', a, { id: f.id }), /geen toegang/);
+});
+test('voorschot: na akkoord, blokkeert de inkoop en gaat van de eindfactuur af', () => {
+  const { r, hr, beheer, id, start, d } = opzet({ geen_keuze: 'niets' }, undefined, 60); const [a] = start();
+  const [v] = r('facturen', hr); assert.deepEqual([v.nummer, v.voorschot, v.incl, v.vervalt], ['2027-0001', 1, 8220, '2027-11-15']); // 60% van 137 euro
+  assert.ok(d.mails().some((m) => m.onderwerp === 'Voorschotnota 2027-0001'));
+  r('doos.sluiten', a, { items: [it('plaid')], levering: 'bedrijf' }); r('actie.sluiten', beheer, { id });
+  assert.deepEqual([r('inkoop', beheer).regels.length, r('inkoop', beheer).wacht.length], [0, 1]); fout(() => r('inkoop.ontvangen', beheer, { acties: [id] }), /niets op de inkooplijst/); fout(() => r('factuur.maken', beheer, { id }), /voorschot staat nog open/);
+  r('factuur.betaald', beheer, { id: v.id }); assert.equal(r('inkoop', beheer).acties.length, 1);
+  const f = r('factuur', hr, { id: r('factuur.maken', beheer, { id }).id }); assert.equal(f.aftrek, 8220); assert.equal(f.incl, f.ex + f.inhoud.btw9 + f.inhoud.btw21); assert.ok(f.incl < 8220); // meer vooruitbetaald dan gekozen
+  assert.match(d.mails().find((m) => m.onderwerp === `Factuur ${f.nummer}`).tekst, /We maken .* naar je over/);
+  fout(() => r('factuur.crediteren', beheer, { id: v.id, reden: 'x' }), /eindfactuur/); fout(() => r('factuur.betaald', beheer, { id: v.id }), /verrekend/);
+  const c = r('factuur.crediteren', beheer, { id: f.id, reden: 'Fout' }); assert.equal(r('factuur', hr, { id: c.id }).aftrek, -8220); assert.equal(r('factuur', hr, { id: r('factuur.maken', beheer, { id }).id }).aftrek, 8220);
+});
+test('voorschot: annuleren crediteert het, en 0 procent is alles achteraf', () => {
+  const { r, hr, beheer, id, start } = opzet({}, undefined, 60); start(); r('actie.annuleren', beheer, { id, reden: 'Gaat niet door.' });
+  assert.deepEqual(r('facturen', hr).map((f) => f.incl), [-8220, 8220]); fout(() => r('actie.verwijderen', hr, { id }), /facturen/);
+  r('instellingen.bewaren', beheer, { ...VOORBEELD_GEGEVENS, voorschot: 0 }); r('actie.indienen', hr, { id }); r('offerte.sturen', beheer, { id }); r('offerte.akkoord', hr, { id, ...AKKOORD }); assert.equal(r('facturen', hr).length, 2);
 });
 test('product maken, foto, en gecontroleerd alleen met een compleet etiket', () => {
   const { r, d, beheer } = opzet(); const basis = { merk: '', naam: 'Appeltaartmix', categorie: 'Koken', groep: 'Bakken', omschrijving: 'Mix voor een taart.', munten: 5, inkoop: 300, btw: 9, ruimte: 1, leverancier: 'FOOD', eenheid: 6, plank: 0, maximaal: '', van: 0, tot: 99, actief: true };

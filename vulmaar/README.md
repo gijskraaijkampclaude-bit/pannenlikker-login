@@ -40,6 +40,7 @@ In het magazijn staat bij Acties een lijst met stappen. Begin met je bedrijfsgeg
 - Ingrediënten, allergenen, voedingswaarde, netto-inhoud en fabrikant van het echte etiket. Zet een product pas daarna op gecontroleerd.
 - Productfoto's van de leverancier. De foto's in `public/foto` zijn vrij te gebruiken en laten het soort product zien; de bron per foto staat in `public/foto/fotos.txt`.
 - De privacyverklaring, algemene voorwaarden en verwerkersovereenkomst staan op de site als concept. Laat een jurist ze nakijken en zet dat aan bij Instellingen.
+- Na een akkoord stuurt de site een voorschotnota (60%, aan te passen bij Instellingen). Een actie komt pas op de inkooplijst als die op betaald staat. Laat je boekhouder kijken of de voorschotnota zonder btw mag.
 - Facturen maakt de site zelf, met een doorlopend nummer. Je zet ze zelf op betaald: er is geen koppeling met je bank, iDEAL of boekhouding.
 - Verzending met Resend is geschreven maar niet met een echt account getest.
 - De server bewaart zeven reservekopieën in `data/reserve`. Zet die elke nacht ook ergens buiten de server neer.

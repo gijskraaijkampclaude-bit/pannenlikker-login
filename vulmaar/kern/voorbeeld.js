@@ -4,7 +4,7 @@ export const VOORBEELD = { bedrijf: ['hr@voorbeeld.nl', 'kerst-voorbeeld'], behe
 const NAMEN = ['Sanne Vos','Youssef Amrani','Lotte Bakker','Daan Visser','Fatima El Idrissi','Bram de Wit','Noor Jansen','Kees Mulder','Aylin Demir','Tim Smit','Iris Dekker','Ravi Baldew'];
 
 // Herkenbaar verzonnen: deze bank, dit KVK-nummer en dit btw-id bestaan niet.
-export const VOORBEELD_GEGEVENS = { naam: 'Vulmaar (voorbeeld)', adres: 'Voorbeeldweg 1', postcode: '1234 AB', plaats: 'Voorbeeldstad', kvk: '00000000', btw_id: 'NL000000000B00', iban: 'NL60VOOR0000000001', email: 'info@voorbeeld.nl', telefoon: '000 000 00 00', termijn: 14, meldmail: 'magazijn@voorbeeld.nl', gecontroleerd: false };
+export const VOORBEELD_GEGEVENS = { naam: 'Vulmaar (voorbeeld)', adres: 'Voorbeeldweg 1', postcode: '1234 AB', plaats: 'Voorbeeldstad', kvk: '00000000', btw_id: 'NL000000000B00', iban: 'NL60VOOR0000000001', email: 'info@voorbeeld.nl', telefoon: '000 000 00 00', termijn: 14, voorschot: 60, meldmail: 'magazijn@voorbeeld.nl', gecontroleerd: false };
 const KLANT = { naam: 'Van Dalen Installatie', contact: 'Marit van Dalen', kvk: '12345678', adres: 'Handelskade 12', postcode: '1234 AB', plaats: 'Voorbeeldstad', btw_id: 'NL000000001B00', factuur_email: '', telefoon: '' };
 
 export function vulVoorbeeld(dienst) {
@@ -36,6 +36,7 @@ export function vulVoorbeeld(dienst) {
   akkoord(zomer);
   for (let i = 0; i < 5; i++) vul(zomer, i, SETS[i].slice(0, 3), i % 2 ? 'thuis' : 'bedrijf');
   r('actie.sluiten', beheer, { id: zomer });
+  r('factuur.betaald', beheer, { id: r('facturen', beheer).find((f) => f.voorschot).id });
   r('inkoop.ontvangen', beheer, { acties: [zomer] });
   r('factuur.maken', beheer, { id: zomer });
   const [een, twee] = dienst.codes(zomer);

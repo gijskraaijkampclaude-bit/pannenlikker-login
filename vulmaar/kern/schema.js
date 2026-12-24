@@ -82,6 +82,7 @@ export const EXTRA = {
     soort: "TEXT NOT NULL DEFAULT ''", bron: "TEXT NOT NULL DEFAULT ''", winkelprijs: 'INTEGER NOT NULL DEFAULT 0', gecheckt: "TEXT NOT NULL DEFAULT ''" },
   bedrijven: { adres: "TEXT NOT NULL DEFAULT ''", postcode: "TEXT NOT NULL DEFAULT ''", plaats: "TEXT NOT NULL DEFAULT ''", btw_id: "TEXT NOT NULL DEFAULT ''", factuur_email: "TEXT NOT NULL DEFAULT ''", telefoon: "TEXT NOT NULL DEFAULT ''" },
   acties: { offerte_op: 'TEXT', offerte: "TEXT NOT NULL DEFAULT ''", akkoord: "TEXT NOT NULL DEFAULT ''", inkoopnummer: "TEXT NOT NULL DEFAULT ''" },
+  facturen: { voorschot: 'INTEGER NOT NULL DEFAULT 0', aftrek: 'INTEGER NOT NULL DEFAULT 0' }, // voorschotnota, en het voorschot dat van een eindfactuur af gaat
   keuzes: { opmerking: "TEXT NOT NULL DEFAULT ''" },
 };
 // Oude soorten in een lopende actie, met de soorten waarin die producten nu staan.

@@ -9,7 +9,7 @@ Bijgewerkt op 23 december 2026. **De officiële pagina's waren vanuit de werkomg
 3. Per product het echte etiket overnemen, op gecontroleerd zetten en daarna **Toon alleen gecontroleerde producten** aanzetten.
 4. De drie juridische teksten laten nakijken.
 5. Een aansprakelijkheidsverzekering met productaansprakelijkheid afsluiten.
-6. Met de boekhouder bespreken: btw op cadeaukaarten, op inpakken en bezorgen, en op de gift aan de voedselbank.
+6. Met de boekhouder bespreken: of de voorschotnota zonder btw mag (zie Facturen), btw op cadeaukaarten, op inpakken en bezorgen, en op de gift aan de voedselbank.
 7. Afspraken maken met een voedselbank, of die keuze uitzetten.
 8. Hosting en vervoerder kiezen, met beide een verwerkersovereenkomst sluiten en ze invullen bij Instellingen.
 
@@ -30,6 +30,7 @@ Verplicht: datum, uniek opvolgend nummer, btw-id, KVK, naam en adres van beide, 
 
 - De site maakt één doorlopende reeks per jaar. Een factuur verandert nooit meer. Een fout herstel je met een creditnota.
 - **Niet bevestigd:** of de factuur altijd vóór de 15e van de volgende maand moet. Maak hem direct na de sluitdatum, dan zit je goed.
+- De voorschotnota heeft geen btw. Btw over een vooruitbetaling is normaal verschuldigd zodra je het geld ontvangt, maar dat hangt ervan af of al vaststaat wat je levert (Hof van Justitie, BUPA, C-419/02). Bij ons kiest het team pas later en verschilt het tarief per keuze. Of die redenering ook geldt voor inpakken, dat wel vaststaat, is niet bevestigd. **Vraag dit je boekhouder voor de eerste echte klant.**
 - Cadeaukaarten staan op 0% omdat over een bon die overal te besteden is pas btw komt bij het inleveren. Voor de euro die wij erbovenop rekenen, is dat een vraag voor je boekhouder.
 
 ## Eten en drinken
