@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Je Pannenlikker-account verwijderen</title>
+<style>
+:root{--ink:#1f3a2e;--bg:#f3f4f0;--mute:#56675e;--line:#c9d1ca;--rood:#b3311b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px 20px 56px}
+main{max-width:620px;margin:auto}
+h1{font:400 34px/1.15 Georgia,serif;margin:20px 0 8px}h2{font:400 22px/1.25 Georgia,serif;margin:28px 0 4px}p{margin:0 0 12px}
+a{color:inherit}
+.taal{text-align:right}.taal button{border:0;background:none;font:inherit;color:inherit;text-decoration:underline;padding:12px 0;cursor:pointer}
+html[lang=nl] .en,html[lang=en] .nl,[hidden]{display:none!important}
+form,.vak{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px;margin:20px 0;display:grid;gap:12px}
+label{font-weight:600;display:grid;gap:4px}
+input{font:inherit;width:100%;min-height:50px;padding:0 14px;border:1px solid #7d8b83;border-radius:14px;background:#fff;color:inherit}
+.knop{min-height:52px;border-radius:14px;border:1px solid var(--ink);background:var(--ink);color:#fff;font:600 17px system-ui,sans-serif;cursor:pointer;padding:0 16px}
+.licht{background:#fff;color:var(--ink)}.rood{background:var(--rood);border-color:var(--rood)}
+.knop:disabled{opacity:.55}#m{font-weight:600;min-height:1.6em}ul{margin:0 0 12px;padding-left:22px}
+</style>
+</head>
+<body>
+<main>
+<div class="taal"><button type="button"><span class="nl" lang="en">English</span><span class="en" lang="nl">Nederlands</span></button></div>
+<h1><span class="nl">Je Pannenlikker-account verwijderen</span><span class="en">Delete your Pannenlikker account</span></h1>
+<p><span class="nl">In de app kan het ook, via Profiel, met Account verwijderen. Heb je de app niet meer, dan doe je het hier.</span><span class="en">You can also do this in the app: go to Profile and choose Delete account. If you no longer have the app, do it here.</span></p>
+<h2><span class="nl">Wat we meteen wissen</span><span class="en">What we erase at once</span></h2>
+<ul><li><span class="nl">je account, met je naam en e-mailadres</span><span class="en">your account, with your name and email address</span></li><li><span class="nl">je voortgang, boodschappen, notities en instellingen</span><span class="en">your progress, shopping list, notes and settings</span></li><li><span class="nl">je vriendcode, je vrienden en je aanmoedigingen</span><span class="en">your friend code, your friends and your cheers</span></li></ul>
+<h2><span class="nl">Wat blijft staan</span><span class="en">What stays</span></h2>
+<p><span class="nl">Meldingen die je via Meld een probleem stuurde. Daar staan je naam en e-mailadres niet bij, en we bewaren ze hooguit een jaar. Wat op je telefoon zelf staat, verdwijnt als je de app verwijdert.</span><span class="en">Reports you sent via Report a problem. They do not include your name or email address, and we keep them for a year at most. What is stored on your phone disappears when you uninstall the app.</span></p>
+<form id="in">
+<h2 style="margin:0"><span class="nl">Log eerst in</span><span class="en">Sign in first</span></h2>
+<label><span class="nl">E-mailadres</span><span class="en">Email address</span><input id="e" type="email" autocomplete="email" required></label>
+<label><span class="nl">Wachtwoord</span><span class="en">Password</span><input id="w" type="password" autocomplete="current-password" required></label>
+<button class="knop"><span class="nl">Inloggen</span><span class="en">Sign in</span></button>
+<button class="knop licht" type="button" id="g"><span class="nl">Inloggen met Google</span><span class="en">Sign in with Google</span></button>
+<button class="knop licht" type="button" id="v"><span class="nl">Wachtwoord vergeten</span><span class="en">Forgot password</span></button>
+</form>
+<div class="vak" id="zeker" hidden>
+<h2 style="margin:0"><span class="nl">Weet je het zeker?</span><span class="en">Are you sure?</span></h2>
+<p style="margin:0"><span class="nl">Je bent ingelogd als</span><span class="en">You are signed in as</span> <b id="wie"></b>. <span class="nl">Alles wordt gewist. Dit kun je niet terugdraaien.</span><span class="en">Everything will be erased. This cannot be undone.</span></p>
+<button class="knop licht" type="button" id="nee"><span class="nl">Toch niet</span><span class="en">Keep my account</span></button>
+<button class="knop rood" type="button" id="ja"><span class="nl">Ja, wis alles</span><span class="en">Yes, erase everything</span></button>
+</div>
+<p id="m" role="status"></p>
+<p><a href="privacy.html"><span class="nl">Privacyverklaring</span><span class="en">Privacy statement</span></a></p>
+</main>
+<script>
+const TITEL={nl:'Je Pannenlikker-account verwijderen',en:'Delete your Pannenlikker account'};
+const taal=t=>{document.documentElement.lang=t;document.title=TITEL[t]};
+taal(/^nl/i.test(new URLSearchParams(location.search).get('taal')||navigator.language||'nl')?'nl':'en');
+document.querySelector('.taal button').onclick=()=>taal(document.documentElement.lang==='nl'?'en':'nl');
+</script>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {initializeAuth,inMemoryPersistence,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,signInWithEmailAndPassword,sendPasswordResetEmail,deleteUser,signOut} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {getFirestore,collection,query,where,getDocs,getDoc,doc,deleteDoc} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-lite.js';
+const app=initializeApp({apiKey:'AIzaSyAmZcfN2rUhM45nLJWAlLkBA33F8i1ravI',authDomain:'pannenlikker-291ea.firebaseapp.com',projectId:'pannenlikker-291ea'});
+// de inlog blijft alleen in het geheugen van deze pagina
+const auth=initializeAuth(app,{persistence:inMemoryPersistence,popupRedirectResolver:browserPopupRedirectResolver}),db=getFirestore(app);
+const g=i=>document.getElementById(i),en=()=>document.documentElement.lang==='en';
+const zeg=(nl,e)=>{g('m').innerHTML='<span class="nl"></span><span class="en"></span>';g('m').children[0].textContent=nl;g('m').children[1].textContent=e};
+const FOUT={'auth/invalid-credential':['E-mailadres of wachtwoord klopt niet.','Email address or password is not correct.'],'auth/wrong-password':['E-mailadres of wachtwoord klopt niet.','Email address or password is not correct.'],'auth/user-not-found':['E-mailadres of wachtwoord klopt niet.','Email address or password is not correct.'],'auth/invalid-email':['Vul een geldig e-mailadres in.','Enter a valid email address.'],'auth/too-many-requests':['Te vaak geprobeerd. Wacht even en probeer het dan opnieuw.','Too many attempts. Wait a while and try again.'],'auth/popup-closed-by-user':['Je hebt het venster gesloten. Probeer het opnieuw.','You closed the window. Try again.'],'auth/popup-blocked':['Je browser blokkeerde het venster. Sta pop-ups toe en probeer het opnieuw.','Your browser blocked the window. Allow pop-ups and try again.'],'auth/network-request-failed':['Geen verbinding. Controleer je internet.','No connection. Check your internet.']};
+const mis=e=>zeg(...(FOUT[e?.code]||['Dat lukte niet. Probeer het opnieuw. ('+(e?.code||'onbekend')+')','That did not work. Try again. ('+(e?.code||'unknown')+')']));
+const bezig=async f=>{const k=[...document.querySelectorAll('.knop')];k.forEach(x=>x.disabled=true);try{await f()}catch(e){mis(e)}finally{k.forEach(x=>x.disabled=false)}};
+const stap=u=>{g('in').hidden=!!u;g('zeker').hidden=!u;g('wie').textContent=u?.email||'';g('w').value='';zeg('','')};
+g('in').onsubmit=v=>{v.preventDefault();bezig(async()=>stap((await signInWithEmailAndPassword(auth,g('e').value.trim(),g('w').value)).user))};
+g('g').onclick=()=>bezig(async()=>{const p=new GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});stap((await signInWithPopup(auth,p)).user)});
+g('v').onclick=()=>{if(!g('e').reportValidity())return;bezig(async()=>{auth.languageCode=en()?'en':'nl';await sendPasswordResetEmail(auth,g('e').value.trim()).catch(e=>{if(e.code!=='auth/user-not-found')throw e});zeg('Als dit adres bij ons bekend is, krijg je een mail om een nieuw wachtwoord te kiezen.','If we know this address, you will get an email to choose a new password.')})};
+g('nee').onclick=()=>bezig(async()=>{await signOut(auth);stap(null);zeg('Er is niets gewist.','Nothing was erased.')});
+// zelfde volgorde als in de app (accWeg): eerst alle gegevens, het account zelf als laatste, zodat je het bij een fout opnieuw kunt proberen
+g('ja').onclick=()=>bezig(async()=>{zeg('Bezig met wissen…','Erasing…');const u=auth.currentUser,uid=u.uid,
+  zoek=async(c,...w)=>(await getDocs(query(collection(db,c),where(...w)))).docs;
+  const kok=await getDoc(doc(db,'koks',uid));let code='';try{code=JSON.parse(kok.data()?.data||'{}').code||''}catch(e){}
+  // een vriend die jou blokkeerde mag dat bewaren; die weigering slaan we over
+  for(const d of await zoek('vrienden','leden','array-contains',uid))await deleteDoc(d.ref).catch(e=>{if(e.code!=='permission-denied')throw e});
+  for(const d of [...await zoek('aanmoedigingen','van','==',uid),...await zoek('aanmoedigingen','naar','==',uid)])await deleteDoc(d.ref);
+  if(code)await deleteDoc(doc(db,'codes',code)).catch(e=>{if(e.code!=='permission-denied')throw e});
+  for(const c of ['profielen','koks','gebruikers'])await deleteDoc(doc(db,c,uid));
+  await deleteUser(u);stap(null);g('in').hidden=true;zeg('Je account en al je gegevens zijn gewist.','Your account and all your data have been erased.')});
+</script>
+</body>
+</html>
